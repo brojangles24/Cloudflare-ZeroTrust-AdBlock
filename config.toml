@@ -154,7 +154,7 @@ include             = ["NoAI"]
 exclude             = []
 security_categories = []
 content_categories  = []
-application_type_ids = [25]
+#application_type_ids = [25]
 
 [policies.piracyblock]
 prefix              = "L_Piracy"
