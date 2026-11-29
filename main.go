@@ -153,6 +153,7 @@ type policyConfig struct {
 	SecurityCategories []any    `toml:"security_categories"`
 	ContentCategories  []any    `toml:"content_categories"`
 	AppIDs             []any    `toml:"app_ids"`
+	ApplicationTypeIDs []any    `toml:"application_type_ids"`
 	Domains            []string `toml:"domains"`
 }
 
@@ -2304,6 +2305,7 @@ func compileCategoryExpression(p policyConfig) string {
 		{p.SecurityCategories, "dns.security_category[*]"},
 		{p.ContentCategories, "dns.content_category[*]"},
 		{p.AppIDs, "app.ids[*]"},
+		{p.ApplicationTypeIDs, "app.type.ids[*]"},
 	} {
 		if len(spec.vals) > 0 {
 			ids := make([]string, len(spec.vals))
