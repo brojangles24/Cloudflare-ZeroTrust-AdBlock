@@ -61,7 +61,7 @@ relevance = false
 "HaGeZi Social"            = { url = "https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/wildcard/social-onlydomains.txt", relevance = false }
 
 # Inactive sources
- "HaGeZi Pro"      = "https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/wildcard/pro-onlydomains.txt"
+ #"HaGeZi Pro"      = "https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/wildcard/pro-onlydomains.txt"
 # "HaGeZi Ultimate" = "https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/wildcard/ultimate-onlydomains.txt"
 
 [ip_sources]
@@ -108,19 +108,19 @@ security_categories = []
 content_categories  = []
 domains             = []
 
-[policies.restrictive]
-prefix              = "L_Restrictive"
-name                = "Adblock HaGeZi Pro"
-action              = "block"
-type                = "DOMAIN"
-priority            = 25
-trimmable           = false
-restrict_users      = true
-use_spam_tld        = false
-include             = ["HaGeZi Pro"]
-exclude             = []
-security_categories = []
-content_categories  = []
+#[policies.restrictive]
+#prefix              = "L_Restrictive"
+#name                = "Adblock HaGeZi Pro"
+#action              = "block"
+#type                = "DOMAIN"
+#priority            = 25
+#trimmable           = false
+#restrict_users      = true
+#use_spam_tld        = false
+#include             = ["HaGeZi Pro"]
+#exclude             = []
+#security_categories = []
+#content_categories  = []
 
 [policies.social]
 prefix              = "L_Social"
