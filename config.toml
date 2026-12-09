@@ -34,6 +34,7 @@ scrub_targets = [
 # Truly standalone Cloudflare Gateway Firewall Policies (managed policies belong only under [policies.*])
 [gateway_policies]
 "SafeSearch"        = true
+"Brave Safe"        = true
 "Global Blocklist"  = true
 "Global Bypass"     = true
 "IoT Bypass"        = true
