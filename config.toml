@@ -23,13 +23,13 @@ scrub_targets = [
     "Bypass Prevention", "AI Block", "New Domain Block",
 ]
 
-[tld]
-url = "https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/wildcard/spam-tlds-onlydomains.txt"
+#[tld]
+#url = "https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/wildcard/spam-tlds-onlydomains.txt"
 
-[spam_allow_source]
-name      = "HaGeZi Spam Allow"
-url       = "https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/wildcard/spam-tlds-allow-onlydomains.txt"
-relevance = false
+#[spam_allow_source]
+#name      = "HaGeZi Spam Allow"
+#url       = "https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/wildcard/spam-tlds-allow-onlydomains.txt"
+#relevance = false
 
 # Truly standalone Cloudflare Gateway Firewall Policies (managed policies belong only under [policies.*])
 [gateway_policies]
@@ -62,7 +62,7 @@ relevance = false
 "HaGeZi Social"            = { url = "https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/wildcard/social-onlydomains.txt", relevance = false }
 
 # Inactive sources
-"HaGeZi Pro"      = "https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/wildcard/pro-onlydomains.txt"
+#"HaGeZi Pro"      = "https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/wildcard/pro-onlydomains.txt"
 #"HaGeZi Ultimate" = "https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/wildcard/ultimate-onlydomains.txt"
 
 [ip_sources]
@@ -185,18 +185,18 @@ include   = [
 ]
 exclude   = []
 
-[policies.spamtld]
-prefix              = "L_SpamTLD"
-name                = "HaGeZi Spam TLD"
-action              = "block"
-type                = "DOMAIN"
-priority            = 55
-trimmable           = false
-use_spam_tld        = true
-include             = []
-exclude             = []
-security_categories = []
-content_categories  = []
+#[policies.spamtld]
+#prefix              = "L_SpamTLD"
+#name                = "HaGeZi Spam TLD"
+#action              = "block"
+#type                = "DOMAIN"
+#priority            = 55
+#trimmable           = false
+#use_spam_tld        = true
+#include             = []
+#exclude             = []
+#security_categories = []
+#content_categories  = []
 
 [policies.NewDomainBlock]
 prefix              = "L_NewDomainBlock"
