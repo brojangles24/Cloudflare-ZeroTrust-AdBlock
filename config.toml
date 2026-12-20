@@ -45,7 +45,7 @@ scrub_targets = [
 
 [sources]
 # Large feeds (relevance = true by default to fit 300k quota)
-"HaGeZi Normal"      = { url = "https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/wildcard/multi-onlydomains.txt", relevance = false }
+"HaGeZi Light"      = { url = "https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/wildcard/light-onlydomains.txt", relevance = false }
 #"HaGeZi Pro++"       = "https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/wildcard/pro.plus-onlydomains.txt"
 "HaGeZi TIF Mini"    = { url = "https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/wildcard/tif.mini-onlydomains.txt", relevance = false }
 "HaGeZi Badware"     = { url = "https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/wildcard/hoster-onlydomains.txt", relevance = false }
@@ -97,13 +97,13 @@ scrub_targets = [
 
 [policies.relaxed]
 prefix              = "L_Relaxed"
-name                = "AdBlock HaGeZi Normal"
+name                = "AdBlock HaGeZi Light"
 action              = "block"
 type                = "DOMAIN"
 priority            = 20
 trimmable           = false
 use_spam_tld        = false
-include             = ["HaGeZi Normal", "HaGeZi No SafeSearch", "HaGeZi DynDNS", "HaGeZi Fake"]
+include             = ["HaGeZi Light", "HaGeZi No SafeSearch", "HaGeZi DynDNS", "HaGeZi Fake"]
 exclude             = []
 security_categories = []
 content_categories  = []
@@ -225,7 +225,7 @@ priority            = 80
 trimmable           = true
 use_spam_tld        = false
 ip_categories       = true
-include             = ["HaGeZi TIF Full", "HaGeZi Badware"] #, "HaGeZi Badware"
+include             = ["HaGeZi TIF Mini", "HaGeZi Badware"] #, "HaGeZi Badware"
 exclude             = []
 # C2/Botnets (178), Malware (80), Spyware (187), Crypto (176), DNS Tunneling (175), DGA (117), Phishing (83), Private IP (153)
 security_categories = [178, 80, 187, 176, 175, 117, 83, 153]
