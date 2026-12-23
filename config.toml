@@ -23,13 +23,13 @@ scrub_targets = [
     "Bypass Prevention", "AI Block", "New Domain Block",
 ]
 
-[tld]
-url = "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/spam-tlds-onlydomains.txt"
+#[tld]
+#url = "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/spam-tlds-onlydomains.txt"
 
-[spam_allow_source]
-name      = "HaGeZi Spam Allow"
-url       = "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/spam-tlds-allow-onlydomains.txt"
-relevance = false
+#[spam_allow_source]
+#name      = "HaGeZi Spam Allow"
+#url       = "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/spam-tlds-allow-onlydomains.txt"
+#relevance = false
 
 # Truly standalone Cloudflare Gateway Firewall Policies (managed policies belong only under [policies.*])
 [gateway_policies]
@@ -46,9 +46,9 @@ relevance = false
 [sources]
 # Large feeds (relevance = true by default to fit 300k quota)
 "HaGeZi Normal"      = "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/multi-onlydomains.txt"
-"HaGeZi Pro++"       = "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/pro.plus-onlydomains.txt"
+#"HaGeZi Pro++"       = "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/pro.plus-onlydomains.txt"
 "HaGeZi TIF"         = "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/tif-onlydomains.txt"
-"HaGeZi Badware"     = "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/hoster-onlydomains.txt"
+#"HaGeZi Badware"     = "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/hoster-onlydomains.txt"
 "Hagezi NSFW"        = "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/nsfw-onlydomains.txt"
 "HaGeZi Anti Piracy" = "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/anti.piracy-onlydomains.txt"
 "HaGeZi Fake"        = "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/fake-onlydomains.txt"
@@ -65,10 +65,10 @@ relevance = false
 #"HaGeZi Pro"      = "https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/wildcard/pro-onlydomains.txt"
 #"HaGeZi Ultimate" = "https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/wildcard/ultimate-onlydomains.txt"
 
-[ip_sources]
-"Spamhaus DROP"   = "https://www.spamhaus.org/drop/drop.txt"
-"Spamhaus DROPv6" = "https://www.spamhaus.org/drop/dropv6.txt"
-"IPsum Level 4"   = "https://raw.githubusercontent.com/stamparm/ipsum/master/levels/4.txt"
+#[ip_sources]
+#"Spamhaus DROP"   = "https://www.spamhaus.org/drop/drop.txt"
+#"Spamhaus DROPv6" = "https://www.spamhaus.org/drop/dropv6.txt"
+#"IPsum Level 4"   = "https://raw.githubusercontent.com/stamparm/ipsum/master/levels/4.txt"
 
 # Inactive IP sources
 #"HaGeZi TIF IPs"         = "https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/ips/tif.txt"
@@ -109,19 +109,19 @@ security_categories = []
 content_categories  = []
 domains             = []
 
-[policies.restrictive]
-prefix              = "L_Restrictive"
-name                = "Adblock HaGeZi Pro++"
-action              = "block"
-type                = "DOMAIN"
-priority            = 25
-trimmable           = false
-restrict_users      = true
-use_spam_tld        = false
-include             = ["HaGeZi Pro++"]
-exclude             = []
-security_categories = []
-content_categories  = []
+#[policies.restrictive]
+#prefix              = "L_Restrictive"
+#name                = "Adblock HaGeZi Pro++"
+#action              = "block"
+#type                = "DOMAIN"
+#priority            = 25
+#trimmable           = false
+#estrict_users      = true
+#use_spam_tld        = false
+#include             = ["HaGeZi Pro++"]
+#exclude             = []
+#security_categories = []
+#content_categories  = []
 
 [policies.social]
 prefix              = "L_Social"
@@ -170,33 +170,33 @@ exclude             = []
 security_categories = []
 content_categories  = [138]
 
-[policies.blocked_ips]
-prefix    = "L_Blocked_IPs"
-name      = "Block: Malicious Resolved IPs"
-action    = "block"
-type      = "IP"
-priority  = 50
-trimmable = false
-include   = [
-    "Spamhaus DROP",
-    "Spamhaus DROPv6",
-    #"HaGeZi TIF IPs",
-    "IPsum Level 4",
-]
-exclude   = []
+#[policies.blocked_ips]
+#prefix    = "L_Blocked_IPs"
+#name      = "Block: Malicious Resolved IPs"
+#action    = "block"
+#type      = "IP"
+#priority  = 50
+#trimmable = false
+#include   = [
+#    "Spamhaus DROP",
+#    "Spamhaus DROPv6",
+#    #"HaGeZi TIF IPs",
+#    "IPsum Level 4",
+#]
+#exclude   = []
 
-[policies.spamtld]
-prefix              = "L_SpamTLD"
-name                = "HaGeZi Spam TLD"
-action              = "block"
-type                = "DOMAIN"
-priority            = 55
-trimmable           = false
-use_spam_tld        = true
-include             = []
-exclude             = []
-security_categories = []
-content_categories  = []
+#[policies.spamtld]
+#prefix              = "L_SpamTLD"
+#name                = "HaGeZi Spam TLD"
+#action              = "block"
+#type                = "DOMAIN"
+#priority            = 55
+#trimmable           = false
+#use_spam_tld        = true
+#include             = []
+#exclude             = []
+#security_categories = []
+#content_categories  = []
 
 [policies.NewDomainBlock]
 prefix              = "L_NewDomainBlock"
@@ -225,7 +225,7 @@ priority            = 80
 trimmable           = true
 use_spam_tld        = false
 ip_categories       = true
-include             = ["HaGeZi TIF", "HaGeZi Badware"]
+include             = ["HaGeZi TIF"]#, "HaGeZi Badware"]
 exclude             = []
 # C2/Botnets (178), Malware (80), Spyware (187), Crypto (176), DNS Tunneling (175), DGA (117), Phishing (83), Private IP (153)
 security_categories = [178, 80, 187, 176, 175, 117, 83, 153]
