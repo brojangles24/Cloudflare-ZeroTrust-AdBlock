@@ -74,35 +74,21 @@ scrub_targets = [
 
 # ---------- Static / Protected Policies (Never Rank-Trimmed) ----------
 
-[policies.IsaacBlock]
-prefix               = "L_IsaacBlock"
-name                 = "Block: Isaac"
-priority             = 10
-trimmable            = false
-restrict_users       = true
-include              = ["HaGeZi Bypass Prevention", "HaGeZi Social", "NoAI"]
-security_categories  = [68]
-app_ids              = [
-    534, 541, 572, 600, 604, 618, 628, 633, 1110, 1122, 1130, 1135, 1138,
-    1853, 2678, 2680, 2826, 2831, 2844, 2845, 2848, 2852, 3097, 3098,
-]
-application_type_ids = [25]
-domains              = ["web.archive.org", "linkvertise.com", "rumble.com"]
+[policies.BypassPrevention]
+prefix              = "L_BypassPrevent"
+name                = "Bypass Prevention"
+priority            = 10
+trimmable           = false
+restrict_users      = true
+include             = ["HaGeZi Bypass Prevention"]
+security_categories = [68]
 
-[policies.GlobalBase]
-prefix             = "L_GlobalBase"
-name               = "Block: Global Base"
-priority           = 20
-trimmable          = false
-include            = [
-    "HaGeZi Pro",
-    "HaGeZi No SafeSearch",
-    "HaGeZi DynDNS",
-    "HaGeZi Fake",
-    "HaGeZi Anti Piracy",
-]
-# Piracy (138) + Domain age & grayware (32, 128, 169, 177)
-content_categories = [32, 128, 138, 169, 177]
+[policies.AdBlockPro]
+prefix    = "L_AdBlockPro"
+name      = "AdBlock HaGeZi Pro"
+priority  = 20
+trimmable = false
+include   = ["HaGeZi Pro", "HaGeZi No SafeSearch", "HaGeZi DynDNS", "HaGeZi Fake"]
 
 #[policies.restrictive]
 #prefix         = "L_Restrictive"
@@ -111,6 +97,36 @@ content_categories = [32, 128, 138, 169, 177]
 #trimmable      = false
 #restrict_users = true
 #include        = ["HaGeZi Pro++"]
+
+[policies.SocialBlock]
+prefix         = "L_Social"
+name           = "Social Block Isaac"
+priority       = 30
+trimmable      = false
+restrict_users = true
+include        = ["HaGeZi Social"]
+app_ids        = [
+    534, 541, 572, 600, 604, 618, 628, 633, 1110, 1122, 1130, 1135, 1138,
+    1853, 2678, 2680, 2826, 2831, 2844, 2845, 2848, 2852, 3097, 3098,
+]
+domains        = ["web.archive.org", "linkvertise.com", "rumble.com"]
+
+[policies.AIBlockIsaac]
+prefix               = "L_AIBlockIsaac"
+name                 = "AI Block Isaac"
+priority             = 35
+trimmable            = false
+restrict_users       = true
+include              = ["NoAI"]
+application_type_ids = [25]
+
+[policies.PiracyBlock]
+prefix             = "L_Piracy"
+name               = "Piracy Block"
+priority           = 40
+trimmable          = false
+include            = ["HaGeZi Anti Piracy"]
+content_categories = [138]
 
 #[policies.blocked_ips]
 #prefix    = "L_Blocked_IPs"
@@ -127,6 +143,21 @@ content_categories = [32, 128, 138, 169, 177]
 #trimmable    = false
 #use_spam_tld = true
 
+[policies.NewDomainBlock]
+prefix             = "L_NewDomainBlock"
+name               = "New Domain Block"
+priority           = 60
+trimmable          = false
+content_categories = [32, 128, 169, 177]
+
+[policies.ScamSpamBlock]
+prefix              = "L_ScamSpam"
+name                = "Scam/Spam Block"
+priority            = 75
+trimmable           = false
+# Brand Embedding (131), Compromised Domain (134), Spam (151), Potentially Unwanted Software (188), Scam (191)
+security_categories = [131, 134, 151, 188, 191]
+
 # ---------- Dynamic Bulk Policies (Rank-Trimmed Near 299k Quota) ----------
 
 [policies.MalwareBlock]
@@ -137,9 +168,9 @@ trimmable           = true
 ip_categories       = true
 include             = ["HaGeZi TIF"]
 # C2/Botnets (178), Malware (80), Spyware (187), Crypto (176), DNS Tunneling (175), DGA (117), Phishing (83), Private IP (153)
-# + Scam/Spam (131, 134, 151, 188, 191)
-security_categories = [178, 80, 187, 176, 175, 117, 83, 153, 131, 134, 151, 188, 191]
-content_categories  = [85, 157, 135]
+security_categories = [178, 80, 187, 176, 175, 117, 83, 153]
+# Deceptive Ads (85), Militancy, Hate & Extremism (157), Violence (165)
+content_categories  = [85, 157, 165]
 
 #[policies.badware]
 #prefix    = "L_Badware"
