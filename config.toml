@@ -19,7 +19,7 @@ scrub_targets = [
     "L_", "Block:", "Allow:", "AdBlock", "Adblock", "HaGeZi",
     "Social Block", "AI Block", "Piracy Block", "New Domain Block",
     "Malware Block", "Porn Block", "Bypass Prevention",
-    "Blocked_IPs", "Spam TLD",
+    "Blocked_IPs", "Spam TLD", "Scam/Spam Block",
 ]
 
 #[tld]
@@ -40,26 +40,22 @@ scrub_targets = [
 "Block IoT Network" = true
 "Restrict YouTube"  = true
 "YouTube Nighttime" = true
-"Scam/Spam Block"   = true
 
 [sources]
-# Bulk feeds (relevance = true by default to stay under 300k quota)
-#"HaGeZi Normal" = "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/multi-onlydomains.txt"
-"HaGeZi TIF"    = "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/tif-onlydomains.txt"
-"HaGeZi NSFW"   = "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/nsfw-onlydomains.txt"
-"OISD NSFW"     = "https://raw.githubusercontent.com/sjhgvr/oisd/refs/heads/main/domainswild2_nsfw_small.txt"
-
-# Targeted feeds (relevance = false for full coverage)
-"HaGeZi Anti Piracy"       = { url = "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/anti.piracy-onlydomains.txt", relevance = false }
-"HaGeZi Fake"              = { url = "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/fake-onlydomains.txt", relevance = false }
-"HaGeZi DynDNS"            = { url = "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/dyndns-onlydomains.txt", relevance = false }
-"HaGeZi No SafeSearch"     = { url = "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/nosafesearch-onlydomains.txt", relevance = false }
-"HaGeZi Bypass Prevention" = { url = "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/doh-vpn-proxy-bypass-onlydomains.txt", relevance = false }
-"HaGeZi Social"            = { url = "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/social-onlydomains.txt", relevance = false }
-"NoAI"                     = { url = "https://raw.githubusercontent.com/laylavish/uBlockOrigin-HUGE-AI-Blocklist/refs/heads/main/noai_hosts.txt", relevance = false }
+"HaGeZi Pro"               = "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/pro-onlydomains.txt"
+"HaGeZi TIF"               = "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/tif-onlydomains.txt"
+"HaGeZi NSFW"              = "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/nsfw-onlydomains.txt"
+"OISD NSFW"                = "https://raw.githubusercontent.com/sjhgvr/oisd/refs/heads/main/domainswild2_nsfw_small.txt"
+"HaGeZi Anti Piracy"       = "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/anti.piracy-onlydomains.txt"
+"HaGeZi Fake"              = "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/fake-onlydomains.txt"
+"HaGeZi DynDNS"            = "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/dyndns-onlydomains.txt"
+"HaGeZi No SafeSearch"     = "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/nosafesearch-onlydomains.txt"
+"HaGeZi Bypass Prevention" = "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/doh-vpn-proxy-bypass-onlydomains.txt"
+"HaGeZi Social"            = "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/social-onlydomains.txt"
+"NoAI"                     = "https://raw.githubusercontent.com/laylavish/uBlockOrigin-HUGE-AI-Blocklist/refs/heads/main/noai_hosts.txt"
 
 # Inactive sources
-"HaGeZi Pro"      = "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/pro-onlydomains.txt"
+#"HaGeZi Normal"   = "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/multi-onlydomains.txt"
 #"HaGeZi Pro++"    = "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/pro.plus-onlydomains.txt"
 #"HaGeZi Ultimate" = "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/ultimate-onlydomains.txt"
 #"HaGeZi Badware"  = "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/hoster-onlydomains.txt"
