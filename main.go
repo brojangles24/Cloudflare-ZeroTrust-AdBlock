@@ -22,6 +22,7 @@ import (
 	"net/http"
 	"net/netip"
 	"os"
+	"os/signal"
 	"path/filepath"
 	"regexp"
 	"runtime"
@@ -29,6 +30,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 
 	"github.com/BurntSushi/toml"
@@ -79,7 +81,7 @@ var (
 		{85, []string{"badware"}},
 		{90, []string{"porn", "nsfw", "adult"}},
 	}
-	rejectedEntryRe = regexp.MustCompile(`invalid (?:label|domain|value) ["']?([a-zA-Z0-9_\-\.:/]+?)["'\s]`)
+	rejectedEntryRe = regexp.MustCompile(`(?i)invalid (?:label|domain|value):?\s+(?:\\?["'])?([a-zA-Z0-9_\-\.:/]+)(?:\\?["']|[\s,}\]]|$)`)
 )
 
 func logInfo(f string, a ...any) { fmt.Printf("[INFO] "+f+"\n", a...) }
@@ -493,6 +495,22 @@ func newHTTPClient(timeout time.Duration) *http.Client {
 	}
 }
 
+func newFeedHTTPClient() *http.Client {
+	return &http.Client{
+		Transport: &http.Transport{
+			Proxy:                 http.ProxyFromEnvironment,
+			DialContext:           (&net.Dialer{Timeout: 15 * time.Second, KeepAlive: 30 * time.Second}).DialContext,
+			ForceAttemptHTTP2:     true,
+			MaxIdleConns:          64,
+			MaxIdleConnsPerHost:   16,
+			IdleConnTimeout:       90 * time.Second,
+			TLSHandshakeTimeout:   15 * time.Second,
+			ResponseHeaderTimeout: 30 * time.Second,
+			ExpectContinueTimeout: 1 * time.Second,
+		},
+	}
+}
+
 type cloudflareAPI struct {
 	client      *http.Client
 	baseURL     string
@@ -562,6 +580,9 @@ func (cf *cloudflareAPI) req(ctx context.Context, method, endpoint string, body 
 	}
 
 	for attempt := 0; attempt < retries; attempt++ {
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
 		if method != http.MethodGet {
 			if err := cf.paceWrite(ctx); err != nil {
 				return nil, err
@@ -596,7 +617,7 @@ func (cf *cloudflareAPI) req(ctx context.Context, method, endpoint string, body 
 		respBytes, readErr := io.ReadAll(resp.Body)
 		resp.Body.Close()
 		if readErr != nil {
-			if attempt == retries-1 {
+			if ctx.Err() != nil || attempt == retries-1 {
 				return nil, readErr
 			}
 			if err := retryWait(attempt, fmt.Sprintf("Body read error (%v)", readErr)); err != nil {
@@ -645,9 +666,9 @@ func (cf *cloudflareAPI) req(ctx context.Context, method, endpoint string, body 
 	return nil, fmt.Errorf("exceeded max retries on %s", endpoint)
 }
 
-func paginate[T any](cf *cloudflareAPI, endpoint string) ([]T, error) {
-	fetchPage := func(ctx context.Context, page int) ([]T, int, error) {
-		env, err := cf.req(ctx, http.MethodGet, fmt.Sprintf("%s?page=%d&per_page=100", endpoint, page), nil)
+func paginate[T any](ctx context.Context, cf *cloudflareAPI, endpoint string) ([]T, error) {
+	fetchPage := func(reqCtx context.Context, page int) ([]T, int, error) {
+		env, err := cf.req(reqCtx, http.MethodGet, fmt.Sprintf("%s?page=%d&per_page=100", endpoint, page), nil)
 		if err != nil {
 			return nil, 0, err
 		}
@@ -660,14 +681,14 @@ func paginate[T any](cf *cloudflareAPI, endpoint string) ([]T, error) {
 		return items, max(env.ResultInfo.TotalPages, 1), nil
 	}
 
-	first, totalPages, err := fetchPage(context.Background(), 1)
+	first, totalPages, err := fetchPage(ctx, 1)
 	if err != nil || totalPages == 1 {
 		return first, err
 	}
 
 	pages := make([][]T, totalPages)
 	pages[0] = first
-	ctx, cancel := context.WithCancel(context.Background())
+	pCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
 
 	sem := make(chan struct{}, 4)
@@ -682,10 +703,10 @@ func paginate[T any](cf *cloudflareAPI, endpoint string) ([]T, error) {
 			select {
 			case sem <- struct{}{}:
 				defer func() { <-sem }()
-			case <-ctx.Done():
+			case <-pCtx.Done():
 				return
 			}
-			items, _, pErr := fetchPage(ctx, p)
+			items, _, pErr := fetchPage(pCtx, p)
 			if pErr != nil {
 				errMu.Lock()
 				if firstErr == nil {
@@ -702,6 +723,9 @@ func paginate[T any](cf *cloudflareAPI, endpoint string) ([]T, error) {
 	if firstErr != nil {
 		return nil, firstErr
 	}
+	if ctx.Err() != nil {
+		return nil, ctx.Err()
+	}
 
 	totalLen := 0
 	for _, p := range pages {
@@ -714,16 +738,21 @@ func paginate[T any](cf *cloudflareAPI, endpoint string) ([]T, error) {
 	return out, nil
 }
 
-func (cf *cloudflareAPI) getLists() ([]gatewayList, error) { return paginate[gatewayList](cf, "lists") }
-func (cf *cloudflareAPI) getRules() ([]gatewayRule, error) { return paginate[gatewayRule](cf, "rules") }
+func (cf *cloudflareAPI) getLists(ctx context.Context) ([]gatewayList, error) {
+	return paginate[gatewayList](ctx, cf, "lists")
+}
 
-func (cf *cloudflareAPI) deleteList(id string) error {
-	_, err := cf.req(context.Background(), http.MethodDelete, "lists/"+id, nil)
+func (cf *cloudflareAPI) getRules(ctx context.Context) ([]gatewayRule, error) {
+	return paginate[gatewayRule](ctx, cf, "rules")
+}
+
+func (cf *cloudflareAPI) deleteList(ctx context.Context, id string) error {
+	_, err := cf.req(ctx, http.MethodDelete, "lists/"+id, nil)
 	return err
 }
 
-func (cf *cloudflareAPI) deleteRule(id string) error {
-	_, err := cf.req(context.Background(), http.MethodDelete, "rules/"+id, nil)
+func (cf *cloudflareAPI) deleteRule(ctx context.Context, id string) error {
+	_, err := cf.req(ctx, http.MethodDelete, "rules/"+id, nil)
 	return err
 }
 
@@ -756,7 +785,7 @@ func (cf *cloudflareAPI) updateList(ctx context.Context, id, name string, items 
 	return err
 }
 
-func (cf *cloudflareAPI) upsertRule(method, endpoint string, payload map[string]any) (*gatewayRule, error) {
+func (cf *cloudflareAPI) upsertRule(ctx context.Context, method, endpoint string, payload map[string]any) (*gatewayRule, error) {
 	settings, _ := payload["rule_settings"].(map[string]any)
 	if settings == nil {
 		settings = map[string]any{}
@@ -765,7 +794,7 @@ func (cf *cloudflareAPI) upsertRule(method, endpoint string, payload map[string]
 	if _, exists := settings["block_page_enabled"]; !exists {
 		settings["block_page_enabled"] = false
 	}
-	env, err := cf.req(context.Background(), method, endpoint, payload)
+	env, err := cf.req(ctx, method, endpoint, payload)
 	if err != nil || !isNonNullRaw(env.Result) {
 		return nil, err
 	}
@@ -776,12 +805,12 @@ func (cf *cloudflareAPI) upsertRule(method, endpoint string, payload map[string]
 	return &r, nil
 }
 
-func (cf *cloudflareAPI) createRule(payload map[string]any) (*gatewayRule, error) {
-	return cf.upsertRule(http.MethodPost, "rules", payload)
+func (cf *cloudflareAPI) createRule(ctx context.Context, payload map[string]any) (*gatewayRule, error) {
+	return cf.upsertRule(ctx, http.MethodPost, "rules", payload)
 }
 
-func (cf *cloudflareAPI) updateRule(id string, payload map[string]any) (*gatewayRule, error) {
-	return cf.upsertRule(http.MethodPut, "rules/"+id, payload)
+func (cf *cloudflareAPI) updateRule(ctx context.Context, id string, payload map[string]any) (*gatewayRule, error) {
+	return cf.upsertRule(ctx, http.MethodPut, "rules/"+id, payload)
 }
 
 // ---------- Single-Pass Zero-Alloc Domain Validation & Parsing ----------
@@ -1067,7 +1096,7 @@ func extractHeaderFingerprint(h http.Header) string {
 	return ""
 }
 
-func probeTopListHeaders(client *http.Client) map[string]string {
+func probeTopListHeaders(ctx context.Context, client *http.Client) map[string]string {
 	out := make(map[string]string, len(defaultTopLists))
 	var mu sync.Mutex
 	var wg sync.WaitGroup
@@ -1075,9 +1104,9 @@ func probeTopListHeaders(client *http.Client) map[string]string {
 		wg.Add(1)
 		go func(url string) {
 			defer wg.Done()
-			ctx, cancel := context.WithTimeout(context.Background(), 12*time.Second)
+			reqCtx, cancel := context.WithTimeout(ctx, 12*time.Second)
 			defer cancel()
-			req, err := http.NewRequestWithContext(ctx, http.MethodHead, url, nil)
+			req, err := http.NewRequestWithContext(reqCtx, http.MethodHead, url, nil)
 			if err != nil {
 				return
 			}
@@ -1291,10 +1320,15 @@ func forEachLine(r io.Reader, fn func(line []byte)) error {
 	}
 }
 
-func streamWithRetry(client *http.Client, url string, checkBodyHTML bool, consume func(r io.Reader, fp string) error) error {
+func streamWithRetry(ctx context.Context, client *http.Client, url string, checkBodyHTML bool, consume func(r io.Reader, fp string) error) error {
 	for attempt := 0; attempt < 5; attempt++ {
-		req, err := http.NewRequest(http.MethodGet, url, nil)
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		reqCtx, cancel := context.WithTimeout(ctx, 5*time.Minute)
+		req, err := http.NewRequestWithContext(reqCtx, http.MethodGet, url, nil)
 		if err != nil {
+			cancel()
 			return err
 		}
 		req.Header.Set("User-Agent", uaStr)
@@ -1324,17 +1358,21 @@ func streamWithRetry(client *http.Client, url string, checkBodyHTML bool, consum
 				}
 				resp.Body.Close()
 				if err == nil {
+					cancel()
 					return nil
 				}
 			}
 		}
-		if attempt == 4 {
+		cancel()
+		if ctx.Err() != nil || attempt == 4 {
 			return err
 		}
 		if attempt >= 2 {
 			logWarn("Fetch attempt %d/5 failed for %s: %v. Retrying...", attempt+1, url, err)
 		}
-		time.Sleep(time.Duration(1500*(1<<attempt))*time.Millisecond + jitterMs(500))
+		if sErr := sleepWithContext(ctx, time.Duration(1500*(1<<attempt))*time.Millisecond+jitterMs(500)); sErr != nil {
+			return sErr
+		}
 	}
 	return errors.New("unreachable")
 }
@@ -1389,7 +1427,7 @@ func parseCSVStream(r io.Reader, col int, skipHeader bool) ([]rankedHash, error)
 	return slices.CompactFunc(items, func(a, b rankedHash) bool { return a.hash == b.hash }), nil
 }
 
-func buildFreshRelevanceDataset(client *http.Client) (*relevanceSet, map[string]string, error) {
+func buildFreshRelevanceDataset(ctx context.Context, client *http.Client, minAcceptable int) (*relevanceSet, map[string]string, error) {
 	logInfo("Fetching fresh ranked relevance datasets directly from sources...")
 	type itemResult struct {
 		url, fp string
@@ -1404,7 +1442,7 @@ func buildFreshRelevanceDataset(client *http.Client) (*relevanceSet, map[string]
 			defer wg.Done()
 			var parsed []rankedHash
 			var fp string
-			err := streamWithRetry(client, url, comp == "raw", func(r io.Reader, headerFP string) error {
+			err := streamWithRetry(ctx, client, url, comp == "raw", func(r io.Reader, headerFP string) error {
 				fp = headerFP
 				switch comp {
 				case "zip":
@@ -1460,6 +1498,9 @@ func buildFreshRelevanceDataset(client *http.Client) (*relevanceSet, map[string]
 		}(i, spec.URL, spec.Compression, spec.Col, spec.SkipHeader)
 	}
 	wg.Wait()
+	if ctx.Err() != nil {
+		return nil, nil, ctx.Err()
+	}
 
 	headersMap := make(map[string]string, len(results))
 	active := make([][]rankedHash, 0, len(results))
@@ -1503,8 +1544,8 @@ func buildFreshRelevanceDataset(client *http.Client) (*relevanceSet, map[string]
 		ranks = append(ranks, bestRank)
 	}
 
-	if len(hashes) < minRelevanceDomains {
-		return nil, nil, fmt.Errorf("relevance dataset critically low (%d domains)", len(hashes))
+	if len(hashes) < minAcceptable {
+		return nil, nil, fmt.Errorf("relevance dataset degraded (%d domains < %d minimum)", len(hashes), minAcceptable)
 	}
 	rs := &relevanceSet{hashes: hashes, ranks: ranks}
 	rs.buildIndex()
@@ -1512,7 +1553,7 @@ func buildFreshRelevanceDataset(client *http.Client) (*relevanceSet, map[string]
 	return rs, headersMap, nil
 }
 
-func resolveRelevanceDataset(client *http.Client, cfg *appConfig) (*relevanceSet, string, error) {
+func resolveRelevanceDataset(ctx context.Context, client *http.Client, cfg *appConfig) (*relevanceSet, string, error) {
 	_, statErr := os.Stat(filepath.Join(cfg.RelevanceCacheDir, "relevance.bin"))
 	binExists := statErr == nil
 	var cachedMeta *relevanceMeta
@@ -1536,11 +1577,14 @@ func resolveRelevanceDataset(client *http.Client, cfg *appConfig) (*relevanceSet
 		} else if ageSecs < cfg.RelevanceTTLSecs {
 			logInfo("Relevance cache is %.1fd old; probing upstream HEAD headers...", float64(ageSecs)/86400.0)
 			changed := ""
-			for u, newFP := range probeTopListHeaders(client) {
+			for u, newFP := range probeTopListHeaders(ctx, client) {
 				if oldFP, ok := cachedMeta.SourceHeaders[u]; ok && newFP != oldFP {
 					changed = u
 					break
 				}
+			}
+			if ctx.Err() != nil {
+				return nil, "", ctx.Err()
 			}
 			if changed != "" {
 				logInfo("Upstream top-list changed (%s); refreshing relevance cache.", changed)
@@ -1559,7 +1603,12 @@ func resolveRelevanceDataset(client *http.Client, cfg *appConfig) (*relevanceSet
 		}
 	}
 
-	rs, headers, err := buildFreshRelevanceDataset(client)
+	minAcceptable := minRelevanceDomains
+	if !cfg.ForceRefreshRelevance && cachedMeta != nil && cachedMeta.DomainCount > minRelevanceDomains {
+		minAcceptable = max(minRelevanceDomains, (cachedMeta.DomainCount*70)/100)
+	}
+
+	rs, headers, err := buildFreshRelevanceDataset(ctx, client, minAcceptable)
 	if err == nil {
 		meta := &relevanceMeta{Version: 3, CreatedAt: now, DomainCount: rs.len(), SourceHeaders: headers}
 		if saveErr := saveRelevanceCache(cfg.RelevanceCacheDir, rs, meta); saveErr != nil {
@@ -1568,6 +1617,9 @@ func resolveRelevanceDataset(client *http.Client, cfg *appConfig) (*relevanceSet
 			logInfo("Saved ranked relevance cache to %s (%d entries).", cfg.RelevanceCacheDir, rs.len())
 		}
 		return rs, "refreshed", nil
+	}
+	if ctx.Err() != nil {
+		return nil, "", ctx.Err()
 	}
 
 	if binExists {
@@ -1626,6 +1678,14 @@ func parseSources(table map[string]any, isIP bool) []sourceSpec {
 	return out
 }
 
+func isDNSSafeModifier(opt []byte) bool {
+	return len(opt) == 0 ||
+		bytes.EqualFold(opt, []byte("important")) ||
+		bytes.EqualFold(opt, []byte("all")) ||
+		bytes.EqualFold(opt, []byte("document")) ||
+		bytes.EqualFold(opt, []byte("doc"))
+}
+
 func ingestDomainTokenBytes(rawTok []byte, rel *relevanceSet, enforceRelevance bool, kept map[string]uint32, scratch *[]byte) {
 	if idx := bytes.IndexByte(rawTok, '$'); idx >= 0 {
 		for mods := rawTok[idx+1:]; len(mods) > 0; {
@@ -1635,16 +1695,39 @@ func ingestDomainTokenBytes(rawTok []byte, rel *relevanceSet, enforceRelevance b
 			} else {
 				mods = nil
 			}
-			if bytes.EqualFold(opt, []byte("badfilter")) {
+			if !isDNSSafeModifier(opt) {
 				return
 			}
 		}
 		rawTok = rawTok[:idx]
 	}
-	token := bytes.TrimPrefix(rawTok, []byte("||"))
+
+	isAdblock := bytes.HasPrefix(rawTok, []byte("||"))
+	token := rawTok
+	if isAdblock {
+		token = token[2:]
+	} else if len(token) > 0 && token[0] == '|' {
+		return
+	}
+
 	if idx := bytes.IndexByte(token, '^'); idx >= 0 {
+		if idx < len(token)-1 {
+			return
+		}
 		token = token[:idx]
 	}
+
+	if !isAdblock {
+		if idx := bytes.Index(token, []byte("://")); idx >= 0 {
+			token = token[idx+3:]
+		}
+	}
+	token = bytes.TrimSuffix(token, []byte("/"))
+	token = bytes.TrimPrefix(token, []byte("*."))
+	if bytes.IndexAny(token, "/?*") >= 0 {
+		return
+	}
+
 	clean, ok := normalizeDomainBytes(token, scratch)
 	if !ok {
 		return
@@ -1665,12 +1748,12 @@ func ingestDomainTokenBytes(rawTok []byte, rel *relevanceSet, enforceRelevance b
 	kept[string(clean)] = rank
 }
 
-func fetchFeedSource(client *http.Client, spec sourceSpec, rel *relevanceSet) (map[string]uint32, error) {
+func fetchFeedSource(ctx context.Context, client *http.Client, spec sourceSpec, rel *relevanceSet) (map[string]uint32, error) {
 	kept := make(map[string]uint32, 16_384)
 	scratch := make([]byte, 0, 256)
 
 	for _, u := range spec.URLs {
-		err := streamWithRetry(client, u, true, func(r io.Reader, _ string) error {
+		err := streamWithRetry(ctx, client, u, true, func(r io.Reader, _ string) error {
 			return forEachLine(r, func(rawLine []byte) {
 				line := bytes.TrimSpace(rawLine)
 				if len(line) == 0 || line[0] == '#' || line[0] == '!' || line[0] == '/' ||
@@ -1741,12 +1824,12 @@ func parseIPTokenBytes(rawTok []byte) (netip.Prefix, bool) {
 	return p, true
 }
 
-func fetchIPSource(client *http.Client, spec sourceSpec) (map[netip.Prefix]struct{}, error) {
+func fetchIPSource(ctx context.Context, client *http.Client, spec sourceSpec) (map[netip.Prefix]struct{}, error) {
 	networks := make(map[netip.Prefix]struct{}, 4096)
 	isSep := func(r rune) bool { return r == ' ' || r == '\t' || r == ',' || r == '"' || r == '\'' }
 
 	for _, u := range spec.URLs {
-		err := streamWithRetry(client, u, true, func(r io.Reader, _ string) error {
+		err := streamWithRetry(ctx, client, u, true, func(r io.Reader, _ string) error {
 			return forEachLine(r, func(rawLine []byte) {
 				line := bytes.TrimSpace(rawLine)
 				if len(line) == 0 || line[0] == '#' || line[0] == ';' || line[0] == '/' {
@@ -1783,9 +1866,9 @@ func fetchIPSource(client *http.Client, spec sourceSpec) (map[netip.Prefix]struc
 	return networks, nil
 }
 
-func fetchSpamTLDs(client *http.Client, url string) (string, map[string]struct{}, error) {
+func fetchSpamTLDs(ctx context.Context, client *http.Client, url string) (string, map[string]struct{}, error) {
 	tldSet := make(map[string]struct{})
-	err := streamWithRetry(client, url, true, func(r io.Reader, _ string) error {
+	err := streamWithRetry(ctx, client, url, true, func(r io.Reader, _ string) error {
 		return forEachLine(r, func(rawLine []byte) {
 			line := bytes.TrimSpace(rawLine)
 			if len(line) == 0 || line[0] == '#' || line[0] == '!' || line[0] == '/' {
@@ -2366,6 +2449,56 @@ func matchPolicyLists(lists []gatewayList, prefix string) []gatewayList {
 	return out
 }
 
+// planPolicyListAssignments maps existing lists to desired 1-based chunk slots
+// without ever creating concurrent rename collisions.
+func planPolicyListAssignments(existingLists []gatewayList, prefix string, numChunks int) ([]gatewayList, []gatewayList) {
+	matched := matchPolicyLists(existingLists, prefix)
+	if len(matched) == 0 && numChunks == 0 {
+		return nil, nil
+	}
+	byIndex := make(map[int]gatewayList, len(matched))
+	var extras []gatewayList
+	for _, l := range matched {
+		idx, _ := parseChunkIndex(l.Name, prefix)
+		expectedName := fmt.Sprintf("%s %03d", prefix, idx)
+		if prev, exists := byIndex[idx]; !exists {
+			byIndex[idx] = l
+		} else if l.Name == expectedName && prev.Name != expectedName {
+			extras = append(extras, prev)
+			byIndex[idx] = l
+		} else {
+			extras = append(extras, l)
+		}
+	}
+
+	assigned := make([]gatewayList, numChunks)
+	for cIdx := 0; cIdx < numChunks; cIdx++ {
+		if l, ok := byIndex[cIdx+1]; ok {
+			assigned[cIdx] = l
+			delete(byIndex, cIdx+1)
+		}
+	}
+
+	remIndices := make([]int, 0, len(byIndex))
+	for idx := range byIndex {
+		remIndices = append(remIndices, idx)
+	}
+	slices.Sort(remIndices)
+	leftovers := make([]gatewayList, 0, len(remIndices)+len(extras))
+	for _, idx := range remIndices {
+		leftovers = append(leftovers, byIndex[idx])
+	}
+	leftovers = append(leftovers, extras...)
+
+	for cIdx := 0; cIdx < numChunks && len(leftovers) > 0; cIdx++ {
+		if assigned[cIdx].ID == "" {
+			assigned[cIdx] = leftovers[0]
+			leftovers = leftovers[1:]
+		}
+	}
+	return assigned, leftovers
+}
+
 func hashChunk(chunk []string) string {
 	h := sha256.New()
 	comma := []byte(",")
@@ -2446,7 +2579,7 @@ func buildRuleUpdatePayload(rule gatewayRule, enabled bool, traffic string) map[
 	return payload
 }
 
-func ensureSpamAllowPrecedence(cf *cloudflareAPI, spamTLDBlockNames map[string]struct{}, existingRules []gatewayRule) []string {
+func ensureSpamAllowPrecedence(ctx context.Context, cf *cloudflareAPI, spamTLDBlockNames map[string]struct{}, existingRules []gatewayRule) []string {
 	if len(spamTLDBlockNames) == 0 {
 		return nil
 	}
@@ -2494,7 +2627,7 @@ func ensureSpamAllowPrecedence(cf *cloudflareAPI, spamTLDBlockNames map[string]s
 		r := &existingRules[idx]
 		payload := buildRuleUpdatePayload(*r, r.Enabled, r.Traffic)
 		payload["precedence"] = newPrec
-		updated, err := cf.updateRule(r.ID, payload)
+		updated, err := cf.updateRule(ctx, r.ID, payload)
 		if err != nil {
 			return err
 		}
@@ -2535,7 +2668,7 @@ func ensureSpamAllowPrecedence(cf *cloudflareAPI, spamTLDBlockNames map[string]s
 	return []string{msg}
 }
 
-func detachListsFromRules(cf *cloudflareAPI, listIDs []string, existingRules *[]gatewayRule) ([]gatewayRule, error) {
+func detachListsFromRules(ctx context.Context, cf *cloudflareAPI, listIDs []string, existingRules *[]gatewayRule) ([]gatewayRule, error) {
 	if len(listIDs) == 0 {
 		return nil, nil
 	}
@@ -2555,11 +2688,11 @@ func detachListsFromRules(cf *cloudflareAPI, listIDs []string, existingRules *[]
 			newTraffic, newEnabled = remaining, rule.Enabled
 		}
 
-		_, err := cf.updateRule(rule.ID, buildRuleUpdatePayload(*rule, newEnabled, newTraffic))
+		_, err := cf.updateRule(ctx, rule.ID, buildRuleUpdatePayload(*rule, newEnabled, newTraffic))
 		if err != nil && hasRemaining && strings.Contains(err.Error(), "HTTP 400") {
 			logWarn("In-place detach rejected for '%s'; falling back to full detach.", rule.Name)
 			newTraffic, newEnabled = dummyTrafficExpression, false
-			_, err = cf.updateRule(rule.ID, buildRuleUpdatePayload(*rule, false, dummyTrafficExpression))
+			_, err = cf.updateRule(ctx, rule.ID, buildRuleUpdatePayload(*rule, false, dummyTrafficExpression))
 		}
 		if err != nil {
 			if strings.Contains(err.Error(), "HTTP 404") || strings.Contains(err.Error(), "1102") {
@@ -2580,7 +2713,9 @@ func detachListsFromRules(cf *cloudflareAPI, listIDs []string, existingRules *[]
 		})
 	}
 	if detachedAny {
-		time.Sleep(2 * time.Second)
+		if err := sleepWithContext(ctx, 2*time.Second); err != nil {
+			return snapshots, err
+		}
 	}
 	return snapshots, nil
 }
@@ -2589,6 +2724,9 @@ func restoreDetachedRules(cf *cloudflareAPI, snapshots []gatewayRule, deletedLis
 	if len(snapshots) == 0 {
 		return
 	}
+	rCtx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
+	defer cancel()
+
 	logWarn("Restoring %d detached rule(s) after failure...", len(snapshots))
 	for _, rule := range snapshots {
 		traffic := rule.Traffic
@@ -2598,22 +2736,24 @@ func restoreDetachedRules(cf *cloudflareAPI, snapshots []gatewayRule, deletedLis
 				continue
 			}
 		}
-		if _, err := cf.updateRule(rule.ID, buildRuleUpdatePayload(rule, rule.Enabled, traffic)); err != nil {
+		if _, err := cf.updateRule(rCtx, rule.ID, buildRuleUpdatePayload(rule, rule.Enabled, traffic)); err != nil {
 			logErr("Failed restoring rule '%s': %v", rule.Name, err)
 		}
 	}
 }
 
-func deleteListWithRetry(cf *cloudflareAPI, item gatewayList, existingRules *[]gatewayRule) error {
+func deleteListWithRetry(ctx context.Context, cf *cloudflareAPI, item gatewayList, existingRules *[]gatewayRule) error {
 	for attempt := 0; attempt < 3; attempt++ {
-		err := cf.deleteList(item.ID)
+		err := cf.deleteList(ctx, item.ID)
 		if err == nil || strings.Contains(err.Error(), "HTTP 404") {
 			logInfo("Removed list: %s (%s)", item.Name, item.ID)
 			return nil
 		}
 		if strings.Contains(err.Error(), "HTTP 400") && strings.Contains(err.Error(), "in use at gateway policies") && attempt < 2 {
-			_, _ = detachListsFromRules(cf, []string{item.ID}, existingRules)
-			time.Sleep(time.Duration((1<<attempt)+1)*time.Second + jitterMs(500))
+			_, _ = detachListsFromRules(ctx, cf, []string{item.ID}, existingRules)
+			if sErr := sleepWithContext(ctx, time.Duration((1<<attempt)+1)*time.Second+jitterMs(500)); sErr != nil {
+				return sErr
+			}
 			continue
 		}
 		return err
@@ -2621,16 +2761,19 @@ func deleteListWithRetry(cf *cloudflareAPI, item gatewayList, existingRules *[]g
 	return fmt.Errorf("failed deleting list %s (%s)", item.Name, item.ID)
 }
 
-func scrubOrphanRules(cf *cloudflareAPI, cfg *appConfig, keepNames map[string]struct{}, existingRules *[]gatewayRule) int {
+func scrubOrphanRules(ctx context.Context, cf *cloudflareAPI, cfg *appConfig, keepNames map[string]struct{}, existingRules *[]gatewayRule) int {
 	deleted := make(map[string]struct{})
 	for _, r := range *existingRules {
+		if ctx.Err() != nil {
+			break
+		}
 		if cfg.isProtectedRule(r.Name) || !containsAny(r.Name, cfg.ScrubTargets) {
 			continue
 		}
 		if _, keep := keepNames[r.Name]; keep {
 			continue
 		}
-		if err := cf.deleteRule(r.ID); err != nil {
+		if err := cf.deleteRule(ctx, r.ID); err != nil {
 			logErr("Rule cleanup error (%s): %v", r.Name, err)
 		} else {
 			logInfo("Removed orphaned rule: %s", r.Name)
@@ -2646,7 +2789,7 @@ func scrubOrphanRules(cf *cloudflareAPI, cfg *appConfig, keepNames map[string]st
 	return len(deleted)
 }
 
-func deleteListsBatched(cf *cloudflareAPI, lists []gatewayList, existingRules *[]gatewayRule) ([]gatewayRule, []string, error) {
+func deleteListsBatched(ctx context.Context, cf *cloudflareAPI, lists []gatewayList, existingRules *[]gatewayRule) ([]gatewayRule, []string, error) {
 	if len(lists) == 0 {
 		return nil, nil, nil
 	}
@@ -2654,13 +2797,14 @@ func deleteListsBatched(cf *cloudflareAPI, lists []gatewayList, existingRules *[
 	for i, l := range lists {
 		ids[i] = l.ID
 	}
-	snapshots, err := detachListsFromRules(cf, ids, existingRules)
+	snapshots, err := detachListsFromRules(ctx, cf, ids, existingRules)
 	if err != nil {
+		restoreDetachedRules(cf, snapshots, nil)
 		return nil, nil, err
 	}
 	deleted := make([]string, 0, len(lists))
 	for _, l := range lists {
-		if err := deleteListWithRetry(cf, l, existingRules); err != nil {
+		if err := deleteListWithRetry(ctx, cf, l, existingRules); err != nil {
 			restoreDetachedRules(cf, snapshots, deleted)
 			return nil, nil, err
 		}
@@ -2693,6 +2837,7 @@ func sumPolicyStats(stats []policySyncStats) (t syncTotals) {
 }
 
 func syncAllPolicies(
+	ctx context.Context,
 	cf *cloudflareAPI,
 	cfg *appConfig,
 	existingLists []gatewayList,
@@ -2728,7 +2873,7 @@ func syncAllPolicies(
 	chunkOps := make([][]int, len(sets))
 	var dirty []dirtyChunk
 
-	// Phase 1: Hash all chunks across all policies and skip unchanged ones upfront
+	// Phase 1: Assign existing lists by exact chunk index (reusing surplus only for vacant slots)
 	for pIdx, cp := range sets {
 		p := cp.Policy
 		stats[pIdx] = policySyncStats{
@@ -2742,7 +2887,7 @@ func syncAllPolicies(
 			continue
 		}
 
-		matched := matchPolicyLists(existingLists, p.Prefix)
+		assigned, surplus := planPolicyListAssignments(existingLists, p.Prefix, len(cp.Chunks))
 		chunkIDs[pIdx] = make([]string, len(cp.Chunks))
 		chunkOps[pIdx] = make([]int, len(cp.Chunks))
 		pType := p.resolvedType()
@@ -2750,19 +2895,16 @@ func syncAllPolicies(
 		for cIdx, chunk := range cp.Chunks {
 			name := fmt.Sprintf("%s %03d", p.Prefix, cIdx+1)
 			rawHash := hashChunk(chunk)
-			if cIdx < len(matched) && chunkMatchesRemote(matched[cIdx], name, rawHash, len(chunk)) {
-				chunkIDs[pIdx][cIdx], chunkOps[pIdx][cIdx] = matched[cIdx].ID, chunkSkipped
+			target := assigned[cIdx]
+			if target.ID != "" && chunkMatchesRemote(target, name, rawHash, len(chunk)) {
+				chunkIDs[pIdx][cIdx], chunkOps[pIdx][cIdx] = target.ID, chunkSkipped
 				continue
 			}
-			targetID := ""
-			if cIdx < len(matched) {
-				targetID = matched[cIdx].ID
-			}
 			dirty = append(dirty, dirtyChunk{
-				pIdx: pIdx, cIdx: cIdx, targetID: targetID, name: name, rawHash: rawHash, listTyp: pType, chunk: chunk,
+				pIdx: pIdx, cIdx: cIdx, targetID: target.ID, name: name, rawHash: rawHash, listTyp: pType, chunk: chunk,
 			})
 		}
-		for _, m := range matched[min(len(cp.Chunks), len(matched)):] {
+		for _, m := range surplus {
 			allSurplusIDs = append(allSurplusIDs, m.ID)
 		}
 	}
@@ -2770,7 +2912,7 @@ func syncAllPolicies(
 	// Phase 2: Drain all dirty list writes across policies in one shared pool
 	if len(dirty) > 0 {
 		sem := make(chan struct{}, min(cfg.MaxWorkers, 3))
-		ctx, cancel := context.WithCancel(context.Background())
+		pCtx, cancel := context.WithCancel(ctx)
 		defer cancel()
 
 		var firstErr error
@@ -2784,7 +2926,7 @@ func syncAllPolicies(
 				select {
 				case sem <- struct{}{}:
 					defer func() { <-sem }()
-				case <-ctx.Done():
+				case <-pCtx.Done():
 					return
 				}
 
@@ -2803,13 +2945,13 @@ func syncAllPolicies(
 					var op int
 					if dc.targetID != "" {
 						id = dc.targetID
-						wErr = cf.updateList(ctx, id, dc.name, cur, desc)
+						wErr = cf.updateList(pCtx, id, dc.name, cur, desc)
 						op = chunkUpdated
 						if wErr == nil {
 							logInfo("Updated %s (%d %s items)", dc.name, len(cur), strings.ToLower(dc.listTyp))
 						}
 					} else {
-						id, wErr = cf.createList(ctx, dc.name, cur, dc.listTyp, desc)
+						id, wErr = cf.createList(pCtx, dc.name, cur, dc.listTyp, desc)
 						op = chunkCreated
 						if wErr == nil {
 							logInfo("Created %s (%d %s items)", dc.name, len(cur), strings.ToLower(dc.listTyp))
@@ -2845,10 +2987,16 @@ func syncAllPolicies(
 		if firstErr != nil {
 			return nil, nil, nil, nil, firstErr
 		}
+		if ctx.Err() != nil {
+			return nil, nil, nil, nil, ctx.Err()
+		}
 	}
 
 	// Phase 3: Reconcile firewall rules for every policy
 	for pIdx, cp := range sets {
+		if ctx.Err() != nil {
+			return nil, nil, nil, nil, ctx.Err()
+		}
 		if stats[pIdx].Status == "inactive" {
 			continue
 		}
@@ -2893,7 +3041,7 @@ func syncAllPolicies(
 		if len(listItems) == 0 {
 			stats[pIdx].Status = "inactive"
 			if ruleIdx >= 0 {
-				if dErr := cf.deleteRule(rules[ruleIdx].ID); dErr != nil {
+				if dErr := cf.deleteRule(ctx, rules[ruleIdx].ID); dErr != nil {
 					logErr("Failed deleting inactive rule %s: %v", p.Name, dErr)
 				} else {
 					logInfo("Removed inactive firewall rule: %s", p.Name)
@@ -2948,7 +3096,7 @@ func syncAllPolicies(
 			oldIPCat, _ := existing.RuleSettings["ip_categories"].(bool)
 			if existing.Traffic != trafficExpr || existing.Identity != identityExpr || existing.Enabled != ruleEnabled ||
 				existing.Action != action || oldBP != blockPage || oldIPCat != ipCat {
-				updated, uErr := cf.updateRule(existing.ID, payload)
+				updated, uErr := cf.updateRule(ctx, existing.ID, payload)
 				if uErr != nil {
 					return nil, nil, nil, nil, uErr
 				}
@@ -2960,7 +3108,7 @@ func syncAllPolicies(
 					p.Name, ruleEnabled, blockPage, ipCat)
 			}
 		} else {
-			created, cErr := cf.createRule(payload)
+			created, cErr := cf.createRule(ctx, payload)
 			if cErr != nil {
 				return nil, nil, nil, nil, cErr
 			}
@@ -2977,9 +3125,12 @@ func syncAllPolicies(
 	return allActiveIDs, allSurplusIDs, allActiveRules, stats, nil
 }
 
-func syncStandalonePolicies(cf *cloudflareAPI, cfg *appConfig, existingRules []gatewayRule) []string {
+func syncStandalonePolicies(ctx context.Context, cf *cloudflareAPI, cfg *appConfig, existingRules []gatewayRule) []string {
 	var synced []string
 	for name, val := range cfg.Raw.GatewayPolicies {
+		if ctx.Err() != nil {
+			break
+		}
 		desired, ok := val.(bool)
 		if !ok {
 			continue
@@ -2994,7 +3145,7 @@ func syncStandalonePolicies(cf *cloudflareAPI, cfg *appConfig, existingRules []g
 			continue
 		}
 		if matched.Enabled != desired {
-			if _, err := cf.updateRule(matched.ID, buildRuleUpdatePayload(*matched, desired, matched.Traffic)); err != nil {
+			if _, err := cf.updateRule(ctx, matched.ID, buildRuleUpdatePayload(*matched, desired, matched.Traffic)); err != nil {
 				logErr("Failed updating standalone policy %s: %v", name, err)
 			} else {
 				matched.Enabled = desired
@@ -3006,6 +3157,7 @@ func syncStandalonePolicies(cf *cloudflareAPI, cfg *appConfig, existingRules []g
 }
 
 func reclaimStaleResources(
+	ctx context.Context,
 	cf *cloudflareAPI,
 	cfg *appConfig,
 	compiled []compiledPolicy,
@@ -3027,14 +3179,18 @@ func reclaimStaleResources(
 		if len(cp.Chunks) > 0 || (tldExpr != "" && cp.Policy.UseSpamTLD) || compileCategoryExpression(cp.Policy) != "" {
 			expectedRules[cp.Policy.Name] = struct{}{}
 		}
-		matched := matchPolicyLists(*existingLists, cp.Policy.Prefix)
-		for _, m := range matched[:min(len(cp.Chunks), len(matched))] {
-			keepIDs[m.ID] = struct{}{}
+		assigned, _ := planPolicyListAssignments(*existingLists, cp.Policy.Prefix, len(cp.Chunks))
+		for _, m := range assigned {
+			if m.ID != "" {
+				keepIDs[m.ID] = struct{}{}
+			}
 		}
 	}
 
-	if scrubOrphanRules(cf, cfg, expectedRules, existingRules) > 0 {
-		time.Sleep(2 * time.Second)
+	if scrubOrphanRules(ctx, cf, cfg, expectedRules, existingRules) > 0 {
+		if err := sleepWithContext(ctx, 2*time.Second); err != nil {
+			return nil, nil, err
+		}
 	}
 
 	var stale []gatewayList
@@ -3047,7 +3203,7 @@ func reclaimStaleResources(
 		return nil, nil, nil
 	}
 	logInfo("Pre-reclaiming %d stale/surplus list(s) before sync...", len(stale))
-	snapshots, deletedIDs, err := deleteListsBatched(cf, stale, existingRules)
+	snapshots, deletedIDs, err := deleteListsBatched(ctx, cf, stale, existingRules)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -3063,6 +3219,7 @@ func reclaimStaleResources(
 }
 
 func cleanupOrphans(
+	ctx context.Context,
 	cf *cloudflareAPI,
 	cfg *appConfig,
 	existingLists []gatewayList,
@@ -3073,8 +3230,10 @@ func cleanupOrphans(
 	for _, r := range activeRules {
 		keepRules[r] = struct{}{}
 	}
-	if scrubOrphanRules(cf, cfg, keepRules, existingRules) > 0 {
-		time.Sleep(2 * time.Second)
+	if scrubOrphanRules(ctx, cf, cfg, keepRules, existingRules) > 0 {
+		if err := sleepWithContext(ctx, 2*time.Second); err != nil {
+			return err
+		}
 	}
 
 	activeSet, surplusSet := make(map[string]struct{}, len(activeIDs)), make(map[string]struct{}, len(surplusIDs))
@@ -3093,7 +3252,7 @@ func cleanupOrphans(
 			toDelete = append(toDelete, l)
 		}
 	}
-	_, _, err := deleteListsBatched(cf, toDelete, existingRules)
+	_, _, err := deleteListsBatched(ctx, cf, toDelete, existingRules)
 	return err
 }
 
@@ -3169,7 +3328,7 @@ func writeStepSummary(
 
 // ---------- Main Orchestration ----------
 
-func run() error {
+func run(ctx context.Context) error {
 	start := time.Now()
 	configPath := flag.String("config", "config.toml", "Path to config.toml")
 	forceRefresh := flag.Bool("force-refresh-relevance", false, "Force rebuild of relevance cache")
@@ -3221,7 +3380,7 @@ func run() error {
 		})
 	}
 
-	feedClient := newHTTPClient(90 * time.Second)
+	feedClient := newFeedHTTPClient()
 	needsRelevance := slices.ContainsFunc(domainSources, func(s sourceSpec) bool { return s.EnableRelevance })
 	needsRelForSource := func(s sourceSpec) bool {
 		if !needsRelevance {
@@ -3243,14 +3402,14 @@ func run() error {
 		bgWG          sync.WaitGroup
 	)
 	bgWG.Add(2)
-	go func() { defer bgWG.Done(); existingLists, listsErr = cf.getLists() }()
-	go func() { defer bgWG.Done(); existingRules, rulesErr = cf.getRules() }()
+	go func() { defer bgWG.Done(); existingLists, listsErr = cf.getLists(ctx) }()
+	go func() { defer bgWG.Done(); existingRules, rulesErr = cf.getRules(ctx) }()
 	if cfg.Raw.TLD.URL != "" && useSpamTLDAny {
 		bgWG.Add(1)
 		go func() {
 			defer bgWG.Done()
 			var tErr error
-			if tldExpr, spamTLDs, tErr = fetchSpamTLDs(feedClient, cfg.Raw.TLD.URL); tErr != nil {
+			if tldExpr, spamTLDs, tErr = fetchSpamTLDs(ctx, feedClient, cfg.Raw.TLD.URL); tErr != nil {
 				logErr("Spam TLD feed failure: %v. Preserving TLD-dependent policies.", tErr)
 				tldFailed = true
 			}
@@ -3271,9 +3430,14 @@ func run() error {
 		feedWG.Add(1)
 		go func() {
 			defer feedWG.Done()
-			sem <- struct{}{}
-			defer func() { <-sem }()
-			kept, fErr := fetchFeedSource(feedClient, spec, rel)
+			select {
+			case sem <- struct{}{}:
+				defer func() { <-sem }()
+			case <-ctx.Done():
+				outcomes[i] = feedOutcome{name: spec.Name, err: ctx.Err()}
+				return
+			}
+			kept, fErr := fetchFeedSource(ctx, feedClient, spec, rel)
 			if fErr == nil && len(kept) == 0 {
 				fErr = fmt.Errorf("feed '%s' returned 0 valid domains", spec.Name)
 			}
@@ -3291,9 +3455,14 @@ func run() error {
 		feedWG.Add(1)
 		go func(idx int, spec sourceSpec) {
 			defer feedWG.Done()
-			sem <- struct{}{}
-			defer func() { <-sem }()
-			nets, fErr := fetchIPSource(feedClient, spec)
+			select {
+			case sem <- struct{}{}:
+				defer func() { <-sem }()
+			case <-ctx.Done():
+				outcomes[idx] = feedOutcome{name: spec.Name, err: ctx.Err()}
+				return
+			}
+			nets, fErr := fetchIPSource(ctx, feedClient, spec)
 			if fErr == nil && len(nets) == 0 {
 				fErr = fmt.Errorf("IP feed '%s' returned 0 valid subnets", spec.Name)
 			}
@@ -3304,7 +3473,7 @@ func run() error {
 	var relSet *relevanceSet
 	relevanceStatus, relevanceCount := "unused", 0
 	if needsRelevance {
-		if relSet, relevanceStatus, err = resolveRelevanceDataset(feedClient, cfg); err != nil {
+		if relSet, relevanceStatus, err = resolveRelevanceDataset(ctx, feedClient, cfg); err != nil {
 			feedWG.Wait()
 			bgWG.Wait()
 			return err
@@ -3322,6 +3491,9 @@ func run() error {
 	runtime.GC()
 	bgWG.Wait()
 
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
 	if listsErr != nil {
 		return listsErr
 	}
@@ -3398,7 +3570,7 @@ func run() error {
 		})
 	}
 
-	unmanagedLists, currentManagedItems := 0, 0
+	unmanagedLists, unmanagedItems, currentManagedItems := 0, 0, 0
 	for _, l := range existingLists {
 		if cfg.isManagedList(l.Name) {
 			if l.Count != nil {
@@ -3406,11 +3578,14 @@ func run() error {
 			}
 		} else {
 			unmanagedLists++
+			if l.Count != nil {
+				unmanagedItems += int(*l.Count)
+			}
 		}
 	}
 
 	maxActiveLists := max(maxCloudflareLists-unmanagedLists-len(preservedListIDs), 0)
-	activeQuota := max(cfg.TotalQuota-preservedItems, 0)
+	activeQuota := max(cfg.TotalQuota-unmanagedItems-preservedItems, 0)
 	var summaryWarnings []string
 
 	shedTiers := []struct {
@@ -3458,29 +3633,29 @@ func run() error {
 	outcomes = nil
 	totalChunks := assignHashBuckets(compiled, existingLists, cfg.MaxListSize, maxActiveLists)
 
-	logInfo("Cloudflare lists: %d total (%d unmanaged, %d preserved, %d live items). Syncing %d list(s)...",
-		len(existingLists), unmanagedLists, len(preservedListIDs), currentManagedItems, totalChunks)
+	logInfo("Cloudflare lists: %d total (%d unmanaged/%d items, %d preserved/%d items, %d live managed items). Syncing %d list(s)...",
+		len(existingLists), unmanagedLists, unmanagedItems, len(preservedListIDs), preservedItems, currentManagedItems, totalChunks)
 
-	standaloneRules := syncStandalonePolicies(cf, cfg, existingRules)
+	standaloneRules := syncStandalonePolicies(ctx, cf, cfg, existingRules)
 	reclaimSnapshots, reclaimedIDs, err := reclaimStaleResources(
-		cf, cfg, compiled, tldExpr, preservedListIDs, preservedRuleNames, &existingLists, &existingRules,
+		ctx, cf, cfg, compiled, tldExpr, preservedListIDs, preservedRuleNames, &existingLists, &existingRules,
 	)
 	if err != nil {
 		return err
 	}
 
 	allActiveIDs, allSurplusIDs, allActiveRules, policyStats, syncErr := syncAllPolicies(
-		cf, cfg, existingLists, &existingRules, compiled, tldExpr, preservedListIDs, preservedRuleNames, standaloneRules,
+		ctx, cf, cfg, existingLists, &existingRules, compiled, tldExpr, preservedListIDs, preservedRuleNames, standaloneRules,
 	)
 	if syncErr != nil {
 		restoreDetachedRules(cf, reclaimSnapshots, reclaimedIDs)
 		return syncErr
 	}
 
-	if err := cleanupOrphans(cf, cfg, existingLists, &existingRules, allActiveIDs, allSurplusIDs, allActiveRules); err != nil {
+	if err := cleanupOrphans(ctx, cf, cfg, existingLists, &existingRules, allActiveIDs, allSurplusIDs, allActiveRules); err != nil {
 		return err
 	}
-	summaryWarnings = append(summaryWarnings, ensureSpamAllowPrecedence(cf, spamTLDBlockNames, existingRules)...)
+	summaryWarnings = append(summaryWarnings, ensureSpamAllowPrecedence(ctx, cf, spamTLDBlockNames, existingRules)...)
 
 	policyStats = append(policyStats, preservedStats...)
 	slices.SortFunc(policyStats, func(a, b policySyncStats) int {
@@ -3492,7 +3667,7 @@ func run() error {
 
 	totals := sumPolicyStats(policyStats)
 	elapsed := time.Since(start)
-	totalLive := activeEntries + preservedItems
+	totalLive := activeEntries + preservedItems + unmanagedItems
 	logInfo("Sync finished in %.2fs | relevance=%s | lists=%d (C:%d U:%d S:%d) | items=%d/%d | tld_stripped=%d | feeds_ok=%d failed=%d",
 		elapsed.Seconds(), relevanceStatus, len(allActiveIDs), totals.Created, totals.Updated, totals.Skipped,
 		totalLive, cfg.TotalQuota, totals.TLDStripped, feedsOK, len(failedFeedList))
@@ -3507,7 +3682,9 @@ func run() error {
 }
 
 func main() {
-	if err := run(); err != nil {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	if err := run(ctx); err != nil {
 		logErr("%v", err)
 		os.Exit(1)
 	}
