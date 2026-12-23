@@ -30,7 +30,7 @@ scrub_targets = [
 #url       = "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/spam-tlds-allow-onlydomains.txt"
 #relevance = false
 
-# Standalone Cloudflare Gateway Firewall Policies (managed policies belong under [policies.*])
+# Standalone Cloudflare Gateway Firewall Policies
 [gateway_policies]
 "SafeSearch"        = true
 "Brave Safe"        = true
@@ -44,7 +44,7 @@ scrub_targets = [
 
 [sources]
 # Bulk feeds (relevance = true by default to stay under 300k quota)
-"HaGeZi Normal" = "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/multi-onlydomains.txt"
+#"HaGeZi Normal" = "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/multi-onlydomains.txt"
 "HaGeZi TIF"    = "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/tif-onlydomains.txt"
 "HaGeZi NSFW"   = "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/nsfw-onlydomains.txt"
 "OISD NSFW"     = "https://raw.githubusercontent.com/sjhgvr/oisd/refs/heads/main/domainswild2_nsfw_small.txt"
@@ -59,7 +59,7 @@ scrub_targets = [
 "NoAI"                     = { url = "https://raw.githubusercontent.com/laylavish/uBlockOrigin-HUGE-AI-Blocklist/refs/heads/main/noai_hosts.txt", relevance = false }
 
 # Inactive sources
-#"HaGeZi Pro"      = "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/pro-onlydomains.txt"
+"HaGeZi Pro"      = "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/pro-onlydomains.txt"
 #"HaGeZi Pro++"    = "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/pro.plus-onlydomains.txt"
 #"HaGeZi Ultimate" = "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/ultimate-onlydomains.txt"
 #"HaGeZi Badware"  = "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/hoster-onlydomains.txt"
@@ -78,21 +78,35 @@ scrub_targets = [
 
 # ---------- Static / Protected Policies (Never Rank-Trimmed) ----------
 
-[policies.BypassPrevention]
-prefix              = "L_BypassPrevent"
-name                = "Bypass Prevention"
-priority            = 10
-trimmable           = false
-restrict_users      = true
-include             = ["HaGeZi Bypass Prevention"]
-security_categories = [68]
+[policies.IsaacBlock]
+prefix               = "L_IsaacBlock"
+name                 = "Block: Isaac"
+priority             = 10
+trimmable            = false
+restrict_users       = true
+include              = ["HaGeZi Bypass Prevention", "HaGeZi Social", "NoAI"]
+security_categories  = [68]
+app_ids              = [
+    534, 541, 572, 600, 604, 618, 628, 633, 1110, 1122, 1130, 1135, 1138,
+    1853, 2678, 2680, 2826, 2831, 2844, 2845, 2848, 2852, 3097, 3098,
+]
+application_type_ids = [25]
+domains              = ["web.archive.org", "linkvertise.com", "rumble.com"]
 
-[policies.relaxed]
-prefix    = "L_Relaxed"
-name      = "AdBlock HaGeZi Normal"
-priority  = 20
-trimmable = false
-include   = ["HaGeZi Normal", "HaGeZi No SafeSearch", "HaGeZi DynDNS", "HaGeZi Fake"]
+[policies.GlobalBase]
+prefix             = "L_GlobalBase"
+name               = "Block: Global Base"
+priority           = 20
+trimmable          = false
+include            = [
+    "HaGeZi Pro",
+    "HaGeZi No SafeSearch",
+    "HaGeZi DynDNS",
+    "HaGeZi Fake",
+    "HaGeZi Anti Piracy",
+]
+# Piracy (138) + Domain age & grayware (32, 128, 169, 177)
+content_categories = [32, 128, 138, 169, 177]
 
 #[policies.restrictive]
 #prefix         = "L_Restrictive"
@@ -101,28 +115,6 @@ include   = ["HaGeZi Normal", "HaGeZi No SafeSearch", "HaGeZi DynDNS", "HaGeZi F
 #trimmable      = false
 #restrict_users = true
 #include        = ["HaGeZi Pro++"]
-
-[policies.IsaacBlock]
-prefix               = "L_IsaacBlock"
-name                 = "Block: Isaac"
-priority             = 30
-trimmable            = false
-restrict_users       = true
-include              = ["HaGeZi Social", "NoAI"]
-app_ids              = [
-    534, 541, 572, 600, 604, 618, 628, 633, 1110, 1122, 1130, 1135, 1138,
-    1853, 2678, 2680, 2826, 2831, 2844, 2845, 2848, 2852, 3097, 3098,
-]
-application_type_ids = [25]
-domains              = ["web.archive.org", "linkvertise.com", "rumble.com"]
-
-[policies.piracyblock]
-prefix             = "L_Piracy"
-name               = "Piracy Block"
-priority           = 40
-trimmable          = false
-include            = ["HaGeZi Anti Piracy"]
-content_categories = [138]
 
 #[policies.blocked_ips]
 #prefix    = "L_Blocked_IPs"
@@ -139,13 +131,6 @@ content_categories = [138]
 #trimmable    = false
 #use_spam_tld = true
 
-[policies.NewDomainBlock]
-prefix             = "L_NewDomainBlock"
-name               = "New Domain Block"
-priority           = 60
-trimmable          = false
-content_categories = [32, 169, 177, 128]
-
 # ---------- Dynamic Bulk Policies (Rank-Trimmed Near 299k Quota) ----------
 
 [policies.MalwareBlock]
@@ -156,7 +141,8 @@ trimmable           = true
 ip_categories       = true
 include             = ["HaGeZi TIF"]
 # C2/Botnets (178), Malware (80), Spyware (187), Crypto (176), DNS Tunneling (175), DGA (117), Phishing (83), Private IP (153)
-security_categories = [178, 80, 187, 176, 175, 117, 83, 153]
+# + Scam/Spam (131, 134, 151, 188, 191)
+security_categories = [178, 80, 187, 176, 175, 117, 83, 153, 131, 134, 151, 188, 191]
 content_categories  = [85, 157, 135]
 
 #[policies.badware]
@@ -166,7 +152,7 @@ content_categories  = [85, 157, 135]
 #trimmable = true
 #include   = ["HaGeZi Badware"]
 
-[policies.pornblock]
+[policies.PornBlock]
 prefix             = "L_ExtraPorn"
 name               = "Porn Block"
 priority           = 90
