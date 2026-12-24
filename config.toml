@@ -20,7 +20,8 @@ scrub_targets = [
     "AdBlock", "Adblock", "HaGeZi", "Social Block", "AI Block",
     "Piracy Block", "New Domain Block", "Malware Block",
     "Porn Block", "Bypass Prevention", "Blocked_IPs",
-    "Spam TLD", "Scam/Spam Block",
+    "Spam TLD", "Scam/Spam Block", "Scam & Fake Block",
+    "DynDNS Block", "No SafeSearch Block", "Extremism & Violence Block",
 ]
 
 #[tld]
@@ -43,7 +44,7 @@ scrub_targets = [
 "YouTube Nighttime" = true
 
 [sources]
-"HaGeZi Pro"               = "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/pro-onlydomains.txt"
+"HaGeZi Normal"            = "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/multi-onlydomains.txt"
 "HaGeZi TIF"               = "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/tif-onlydomains.txt"
 "HaGeZi NSFW"              = "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/nsfw-onlydomains.txt"
 "OISD NSFW"                = "https://raw.githubusercontent.com/sjhgvr/oisd/refs/heads/main/domainswild2_nsfw_small.txt"
@@ -55,239 +56,123 @@ scrub_targets = [
 "HaGeZi Social"            = "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/social-onlydomains.txt"
 "NoAI"                     = "https://raw.githubusercontent.com/laylavish/uBlockOrigin-HUGE-AI-Blocklist/refs/heads/main/noai_hosts.txt"
 
-# Inactive sources
-#"HaGeZi Normal"   = "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/multi-onlydomains.txt"
-#"HaGeZi Pro++"    = "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/pro.plus-onlydomains.txt"
-#"HaGeZi Ultimate" = "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/ultimate-onlydomains.txt"
-#"HaGeZi Badware"  = "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/hoster-onlydomains.txt"
+# ---------- Static / Protected Policies (Never Rank-Trimmed) ----------
 
-#[ip_sources]
-#"Spamhaus DROP"          = "https://www.spamhaus.org/drop/drop.txt"
-#"Spamhaus DROPv6"        = "https://www.spamhaus.org/drop/dropv6.txt"
-#"IPsum Level 4"          = "https://raw.githubusercontent.com/stamparm/ipsum/master/levels/4.txt"
-#"HaGeZi TIF IPs"         = "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/ips/tif.txt"
-#"Feodo C2 IPs"           = "https://feodotracker.abuse.ch/downloads/ipblocklist.txt"
-#"ThreatFox IOC IPs"      = "https://raw.githubusercontent.com/elliotwutingfeng/ThreatFox-IOC-IPs/main/ips.txt"
-#"ET Compromised IPs"     = "https://rules.emergingthreats.net/blockrules/compromised-ips.txt"
-#"ET Emerging Block IPs"  = "https://rules.emergingthreats.net/fwrules/emerging-Block-IPs.txt"
-#"Binary Defense"         = "https://www.binarydefense.com/banlist.txt"
-#"CINS Army"              = "https://cinsscore.com/list/ci-badguys.txt"
+[policies.BypassPrevention]
+prefix              = "L_BypassPrevent"
+name                = "Bypass Prevention"
+priority            = 10
+trimmable           = false
+restrict_users      = true
+block_reason        = "Matched Category: Bypass Prevention (VPN / Proxy / DoH)"
+include             = ["HaGeZi Bypass Prevention"]
+security_categories = [68]
 
-# =====================================================================
-# 1. PROTECTED FEED POLICIES (Global Specific -> Global Base -> Scoped)
-# =====================================================================
+[policies.ScamFakeBlock]
+prefix              = "L_ScamFake"
+name                = "Scam & Fake Block"
+priority            = 14
+trimmable           = false
+block_reason        = "Matched Category: Scam / Fake / Spam / Deceptive Ads"
+include             = ["HaGeZi Fake"]
+# Brand Embedding (131), Compromised Domain (134), Spam (151), PUA (188), Scam (191)
+security_categories = [131, 134, 151, 188, 191]
+# Deceptive Ads (85)
+content_categories  = [85]
 
-[policies.Feed_Bypass]
-prefix         = "L_BypassPrevent"
-name           = "Feed: Bypass Prevention"
-priority       = 10
-trimmable      = false
-restrict_users = true
-block_reason   = "Matched Category: Bypass Prevention (HaGeZi)"
-include        = ["HaGeZi Bypass Prevention"]
-
-[policies.Feed_Fake]
-prefix       = "L_Fake"
-name         = "Feed: HaGeZi Fake"
-priority     = 12
-trimmable    = false
-block_reason = "Matched Category: Fake / Scam (HaGeZi)"
-include      = ["HaGeZi Fake"]
-
-[policies.Feed_DynDNS]
+[policies.DynDNSBlock]
 prefix       = "L_DynDNS"
-name         = "Feed: HaGeZi DynDNS"
-priority     = 14
-trimmable    = false
-block_reason = "Matched Category: Dynamic DNS (HaGeZi)"
-include      = ["HaGeZi DynDNS"]
-
-[policies.Feed_NoSafeSearch]
-prefix       = "L_NoSafeSearch"
-name         = "Feed: No SafeSearch"
+name         = "DynDNS Block"
 priority     = 16
 trimmable    = false
-block_reason = "Matched Category: No SafeSearch (HaGeZi)"
-include      = ["HaGeZi No SafeSearch"]
+block_reason = "Matched Category: Dynamic DNS"
+include      = ["HaGeZi DynDNS"]
 
-[policies.Feed_Piracy]
-prefix       = "L_Piracy"
-name         = "Feed: Anti-Piracy"
+[policies.NoSafeSearchBlock]
+prefix       = "L_NoSafeSearch"
+name         = "No SafeSearch Block"
 priority     = 18
 trimmable    = false
-block_reason = "Matched Category: Anti-Piracy (HaGeZi)"
-include      = ["HaGeZi Anti Piracy"]
+block_reason = "Matched Category: Search Engine Without SafeSearch"
+include      = ["HaGeZi No SafeSearch"]
 
-[policies.Feed_AdBlockPro]
+[policies.AdBlockPro]
 prefix       = "L_AdBlockPro"
-name         = "Feed: AdBlock HaGeZi Pro"
+name         = "AdBlock HaGeZi Normal"
 priority     = 20
 trimmable    = false
 # block_page_enabled = false  # uncomment if ad frames render block pages
-block_reason = "Matched Category: Ads & Trackers (HaGeZi Pro)"
-include      = ["HaGeZi Pro"]
+block_reason = "Matched Category: Ads & Trackers (HaGeZi Normal)"
+include      = ["HaGeZi Normal"]
 
-[policies.Feed_SocialIsaac]
+[policies.SocialBlock]
 prefix         = "L_Social"
-name           = "Feed: Social Block Isaac"
+name           = "Social Block Isaac"
 priority       = 30
 trimmable      = false
 restrict_users = true
-block_reason   = "Matched Category: Social Media (HaGeZi)"
+block_reason   = "Matched Category: Social Media"
 include        = ["HaGeZi Social"]
-
-[policies.Feed_AIIsaac]
-prefix         = "L_AIBlockIsaac"
-name           = "Feed: AI Block Isaac"
-priority       = 35
-trimmable      = false
-restrict_users = true
-block_reason   = "Matched Category: AI (NoAI)"
-include        = ["NoAI"]
-
-[policies.Manual_DomainsIsaac]
-prefix         = "L_ManualIsaac"
-name           = "Manual: Blocked Domains Isaac"
-priority       = 38
-trimmable      = false
-restrict_users = true
-block_reason   = "Matched Category: Custom Blocked Domain"
-domains        = ["web.archive.org", "linkvertise.com", "rumble.com"]
-
-# =====================================================================
-# 2. CLOUDFLARE NATIVE CATEGORY & APP POLICIES (0 List Quota Cost)
-# =====================================================================
-
-[policies.CF_BypassIsaac]
-prefix              = "L_CF_Bypass"
-name                = "CF: Anonymizers Isaac"
-priority            = 42
-trimmable           = false
-restrict_users      = true
-block_reason        = "Matched Category: Anonymizer / VPN / Proxy (CF)"
-security_categories = [68]
-
-[policies.CF_SocialAppsIsaac]
-prefix         = "L_CF_SocialApps"
-name           = "CF: Social Apps Isaac"
-priority       = 44
-trimmable      = false
-restrict_users = true
-block_reason   = "Matched Category: Social Media App (CF)"
 app_ids        = [
     534, 541, 572, 600, 604, 618, 628, 633, 1110, 1122, 1130, 1135, 1138,
     1853, 2678, 2680, 2826, 2831, 2844, 2845, 2848, 2852, 3097, 3098,
 ]
+domains        = ["web.archive.org", "linkvertise.com", "rumble.com"]
 
-[policies.CF_AIAppsIsaac]
-prefix               = "L_CF_AIApps"
-name                 = "CF: AI Apps Isaac"
-priority             = 46
+[policies.AIBlockIsaac]
+prefix               = "L_AIBlockIsaac"
+name                 = "AI Block Isaac"
+priority             = 35
 trimmable            = false
 restrict_users       = true
-block_reason         = "Matched Category: Generative AI (CF)"
+block_reason         = "Matched Category: Generative AI"
+include              = ["NoAI"]
 application_type_ids = [25]
 
-[policies.CF_NewDomains]
-prefix             = "L_CF_NewDomains"
-name               = "CF: New & Parked Domains"
-priority           = 50
+[policies.PiracyBlock]
+prefix             = "L_Piracy"
+name               = "Piracy Block"
+priority           = 40
 trimmable          = false
-block_reason       = "Matched Category: Newly Registered / Seen / Parked Domain (CF)"
-content_categories = [32, 128, 169, 177]
-
-[policies.CF_Phishing]
-prefix              = "L_CF_Phishing"
-name                = "CF: Phishing"
-priority            = 52
-trimmable           = false
-ip_categories       = true
-block_reason        = "Matched Category: Phishing (CF)"
-security_categories = [83]
-
-[policies.CF_MalwareC2]
-prefix              = "L_CF_MalwareC2"
-name                = "CF: Malware & C2"
-priority            = 54
-trimmable           = false
-ip_categories       = true
-block_reason        = "Matched Category: Malware / C2 / Spyware / Cryptomining (CF)"
-# Malware (80), DGA (117), Private IP (153), DNS Tunneling (175), Crypto (176), C2/Botnets (178), Spyware (187)
-security_categories = [80, 117, 153, 175, 176, 178, 187]
-
-[policies.CF_ScamSpam]
-prefix              = "L_CF_ScamSpam"
-name                = "CF: Scam & Spam"
-priority            = 56
-trimmable           = false
-block_reason        = "Matched Category: Scam / Spam / Compromised / PUA (CF)"
-# Brand Embedding (131), Compromised Domain (134), Spam (151), PUA (188), Scam (191)
-security_categories = [131, 134, 151, 188, 191]
-
-[policies.CF_DeceptiveAds]
-prefix             = "L_CF_DeceptiveAds"
-name               = "CF: Deceptive Ads"
-priority           = 58
-trimmable          = false
-block_reason       = "Matched Category: Deceptive Ads (CF)"
-content_categories = [85]
-
-[policies.CF_Questionable]
-prefix             = "L_CF_Questionable"
-name               = "CF: Questionable Activities"
-priority           = 60
-trimmable          = false
-block_reason       = "Matched Category: Questionable Activities (CF)"
+block_reason       = "Matched Category: Piracy & Questionable Activities"
+include            = ["HaGeZi Anti Piracy"]
 content_categories = [138]
 
-[policies.CF_Extremism]
-prefix             = "L_CF_Extremism"
-name               = "CF: Militancy & Extremism"
-priority           = 62
+[policies.NewDomainBlock]
+prefix             = "L_NewDomainBlock"
+name               = "New Domain Block"
+priority           = 50
 trimmable          = false
-block_reason       = "Matched Category: Militancy, Hate & Extremism (CF)"
-content_categories = [157]
+block_reason       = "Matched Category: Newly Registered / Seen / Parked Domain"
+content_categories = [32, 128, 169, 177]
 
-[policies.CF_Violence]
-prefix             = "L_CF_Violence"
-name               = "CF: Violence"
-priority           = 64
+[policies.ExtremismViolenceBlock]
+prefix             = "L_ExtremismViolence"
+name               = "Extremism & Violence Block"
+priority           = 60
 trimmable          = false
-block_reason       = "Matched Category: Violence / Gore (CF)"
-content_categories = [165]
+block_reason       = "Matched Category: Militancy, Hate, Extremism & Violence"
+# Militancy, Hate & Extremism (157), Violence (165)
+content_categories = [157, 165]
 
-[policies.CF_Adult]
-prefix             = "L_CF_Adult"
-name               = "CF: Adult Content"
-priority           = 66
-trimmable          = false
-block_reason       = "Matched Category: Adult / NSFW (CF)"
+# ---------- Dynamic Bulk Policies (Rank-Trimmed Near 299k Quota) ----------
+
+[policies.MalwareBlock]
+prefix              = "L_MalwareBlock"
+name                = "Malware Block"
+priority            = 80
+trimmable           = true
+ip_categories       = true
+block_reason        = "Matched Category: Malware / Phishing / C2 / Threat Intel"
+include             = ["HaGeZi TIF"]
+# Malware (80), Phishing (83), DGA (117), Private IP (153), DNS Tunneling (175), Crypto (176), C2/Botnets (178), Spyware (187)
+security_categories = [80, 83, 117, 153, 175, 176, 178, 187]
+
+[policies.PornBlock]
+prefix             = "L_ExtraPorn"
+name               = "Porn Block"
+priority           = 90
+trimmable          = true
+block_reason       = "Matched Category: Adult / NSFW"
+include            = ["HaGeZi NSFW", "OISD NSFW"]
 content_categories = [2, 67, 125, 133]
-
-# =====================================================================
-# 3. DYNAMIC BULK FEED POLICIES (Rank-Trimmed Near 299k Quota)
-# =====================================================================
-
-[policies.Feed_TIF]
-prefix       = "L_MalwareBlock"
-name         = "Feed: HaGeZi TIF"
-priority     = 80
-trimmable    = true
-block_reason = "Matched Category: Malware / Threat Intel (HaGeZi TIF)"
-include      = ["HaGeZi TIF"]
-
-[policies.Feed_HaGeZiNSFW]
-prefix       = "L_HaGeZiNSFW"
-name         = "Feed: HaGeZi NSFW"
-priority     = 90
-trimmable    = true
-block_reason = "Matched Category: Adult / NSFW (HaGeZi)"
-include      = ["HaGeZi NSFW"]
-
-[policies.Feed_OISDNSFW]
-prefix       = "L_OISDNSFW"
-name         = "Feed: OISD NSFW"
-priority     = 92
-trimmable    = true
-block_reason = "Matched Category: Adult / NSFW (OISD)"
-include      = ["OISD NSFW"]
