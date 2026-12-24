@@ -21,16 +21,9 @@ scrub_targets = [
     "Piracy Block", "New Domain Block", "Malware Block",
     "Porn Block", "Bypass Prevention", "Blocked_IPs",
     "Spam TLD", "Scam/Spam Block", "Scam & Fake Block",
-    "DynDNS Block", "No SafeSearch Block", "Extremism & Violence Block",
+    "Scam, Spam & New Domains", "DynDNS Block",
+    "No SafeSearch Block", "Extremism & Violence Block",
 ]
-
-#[tld]
-#url = "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/spam-tlds-onlydomains.txt"
-
-#[spam_allow_source]
-#name      = "HaGeZi Spam Allow"
-#url       = "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/spam-tlds-allow-onlydomains.txt"
-#relevance = false
 
 # Standalone Cloudflare Gateway Firewall Policies
 [gateway_policies]
@@ -68,42 +61,14 @@ block_reason        = "Matched Category: Bypass Prevention (VPN / Proxy / DoH)"
 include             = ["HaGeZi Bypass Prevention"]
 security_categories = [68]
 
-[policies.ScamFakeBlock]
-prefix              = "L_ScamFake"
-name                = "Scam & Fake Block"
-priority            = 14
-trimmable           = false
-block_reason        = "Matched Category: Scam / Fake / Spam / Deceptive Ads"
-include             = ["HaGeZi Fake"]
-# Brand Embedding (131), Compromised Domain (134), Spam (151), PUA (188), Scam (191)
-security_categories = [131, 134, 151, 188, 191]
-# Deceptive Ads (85)
-content_categories  = [85]
-
-[policies.DynDNSBlock]
-prefix       = "L_DynDNS"
-name         = "DynDNS Block"
-priority     = 16
-trimmable    = false
-block_reason = "Matched Category: Dynamic DNS"
-include      = ["HaGeZi DynDNS"]
-
-[policies.NoSafeSearchBlock]
-prefix       = "L_NoSafeSearch"
-name         = "No SafeSearch Block"
-priority     = 18
-trimmable    = false
-block_reason = "Matched Category: Search Engine Without SafeSearch"
-include      = ["HaGeZi No SafeSearch"]
-
-[policies.AdBlockPro]
+[policies.AdBlockNormal]
 prefix       = "L_AdBlockPro"
 name         = "AdBlock HaGeZi Normal"
 priority     = 20
 trimmable    = false
 # block_page_enabled = false  # uncomment if ad frames render block pages
-block_reason = "Matched Category: Ads & Trackers (HaGeZi Normal)"
-include      = ["HaGeZi Normal"]
+block_reason = "Matched Category: Ads, Trackers, DynDNS & No SafeSearch"
+include      = ["HaGeZi Normal", "HaGeZi DynDNS", "HaGeZi No SafeSearch"]
 
 [policies.SocialBlock]
 prefix         = "L_Social"
@@ -138,22 +103,17 @@ block_reason       = "Matched Category: Piracy & Questionable Activities"
 include            = ["HaGeZi Anti Piracy"]
 content_categories = [138]
 
-[policies.NewDomainBlock]
-prefix             = "L_NewDomainBlock"
-name               = "New Domain Block"
-priority           = 50
-trimmable          = false
-block_reason       = "Matched Category: Newly Registered / Seen / Parked Domain"
-content_categories = [32, 128, 169, 177]
-
-[policies.ExtremismViolenceBlock]
-prefix             = "L_ExtremismViolence"
-name               = "Extremism & Violence Block"
-priority           = 60
-trimmable          = false
-block_reason       = "Matched Category: Militancy, Hate, Extremism & Violence"
-# Militancy, Hate & Extremism (157), Violence (165)
-content_categories = [157, 165]
+[policies.ScamNewDomainBlock]
+prefix              = "L_ScamFake"
+name                = "Scam, Spam & New Domains"
+priority            = 50
+trimmable           = false
+block_reason        = "Matched Category: Scam / Fake / Spam / New & Parked Domains"
+include             = ["HaGeZi Fake"]
+# Brand Embedding (131), Compromised Domain (134), Spam (151), PUA (188), Scam (191)
+security_categories = [131, 134, 151, 188, 191]
+# New/Parked Domains (32, 128, 169, 177), Deceptive Ads (85)
+content_categories  = [32, 85, 128, 169, 177]
 
 # ---------- Dynamic Bulk Policies (Rank-Trimmed Near 299k Quota) ----------
 
@@ -163,10 +123,12 @@ name                = "Malware Block"
 priority            = 80
 trimmable           = true
 ip_categories       = true
-block_reason        = "Matched Category: Malware / Phishing / C2 / Threat Intel"
+block_reason        = "Matched Category: Malware / Phishing / C2 / Extremism & Violence"
 include             = ["HaGeZi TIF"]
 # Malware (80), Phishing (83), DGA (117), Private IP (153), DNS Tunneling (175), Crypto (176), C2/Botnets (178), Spyware (187)
 security_categories = [80, 83, 117, 153, 175, 176, 178, 187]
+# Militancy, Hate & Extremism (157), Violence (165)
+content_categories  = [157, 165]
 
 [policies.PornBlock]
 prefix             = "L_ExtraPorn"
