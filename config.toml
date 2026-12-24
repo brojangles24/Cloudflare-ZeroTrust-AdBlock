@@ -83,7 +83,7 @@ name           = "Feed: Bypass Prevention"
 priority       = 10
 trimmable      = false
 restrict_users = true
-block_reason   = "Feed Matched: HaGeZi Bypass Prevention (DoH/VPN/Proxy)"
+block_reason   = "Matched Category: Bypass Prevention (HaGeZi)"
 include        = ["HaGeZi Bypass Prevention"]
 
 [policies.Feed_Fake]
@@ -91,7 +91,7 @@ prefix       = "L_Fake"
 name         = "Feed: HaGeZi Fake"
 priority     = 12
 trimmable    = false
-block_reason = "Feed Matched: HaGeZi Fake / Scam"
+block_reason = "Matched Category: Fake / Scam (HaGeZi)"
 include      = ["HaGeZi Fake"]
 
 [policies.Feed_DynDNS]
@@ -99,7 +99,7 @@ prefix       = "L_DynDNS"
 name         = "Feed: HaGeZi DynDNS"
 priority     = 14
 trimmable    = false
-block_reason = "Feed Matched: HaGeZi Dynamic DNS"
+block_reason = "Matched Category: Dynamic DNS (HaGeZi)"
 include      = ["HaGeZi DynDNS"]
 
 [policies.Feed_NoSafeSearch]
@@ -107,7 +107,7 @@ prefix       = "L_NoSafeSearch"
 name         = "Feed: No SafeSearch"
 priority     = 16
 trimmable    = false
-block_reason = "Feed Matched: HaGeZi No SafeSearch"
+block_reason = "Matched Category: No SafeSearch (HaGeZi)"
 include      = ["HaGeZi No SafeSearch"]
 
 [policies.Feed_Piracy]
@@ -115,7 +115,7 @@ prefix       = "L_Piracy"
 name         = "Feed: Anti-Piracy"
 priority     = 18
 trimmable    = false
-block_reason = "Feed Matched: HaGeZi Anti-Piracy"
+block_reason = "Matched Category: Anti-Piracy (HaGeZi)"
 include      = ["HaGeZi Anti Piracy"]
 
 [policies.Feed_AdBlockPro]
@@ -124,7 +124,7 @@ name         = "Feed: AdBlock HaGeZi Pro"
 priority     = 20
 trimmable    = false
 # block_page_enabled = false  # uncomment if ad frames render block pages
-block_reason = "Feed Matched: HaGeZi Pro (Ads & Trackers)"
+block_reason = "Matched Category: Ads & Trackers (HaGeZi Pro)"
 include      = ["HaGeZi Pro"]
 
 [policies.Feed_SocialIsaac]
@@ -133,7 +133,7 @@ name           = "Feed: Social Block Isaac"
 priority       = 30
 trimmable      = false
 restrict_users = true
-block_reason   = "Feed Matched: HaGeZi Social"
+block_reason   = "Matched Category: Social Media (HaGeZi)"
 include        = ["HaGeZi Social"]
 
 [policies.Feed_AIIsaac]
@@ -142,7 +142,7 @@ name           = "Feed: AI Block Isaac"
 priority       = 35
 trimmable      = false
 restrict_users = true
-block_reason   = "Feed Matched: NoAI Blocklist"
+block_reason   = "Matched Category: AI (NoAI)"
 include        = ["NoAI"]
 
 [policies.Manual_DomainsIsaac]
@@ -151,7 +151,7 @@ name           = "Manual: Blocked Domains Isaac"
 priority       = 38
 trimmable      = false
 restrict_users = true
-block_reason   = "Manual Rule: Blocked Domain (Archive / Linkvertise / Rumble)"
+block_reason   = "Matched Category: Custom Blocked Domain"
 domains        = ["web.archive.org", "linkvertise.com", "rumble.com"]
 
 # =====================================================================
@@ -164,7 +164,7 @@ name                = "CF: Anonymizers Isaac"
 priority            = 42
 trimmable           = false
 restrict_users      = true
-block_reason        = "Cloudflare Security: Anonymizer / VPN / Proxy"
+block_reason        = "Matched Category: Anonymizer / VPN / Proxy (CF)"
 security_categories = [68]
 
 [policies.CF_SocialAppsIsaac]
@@ -173,7 +173,7 @@ name           = "CF: Social Apps Isaac"
 priority       = 44
 trimmable      = false
 restrict_users = true
-block_reason   = "Cloudflare App: Social Media App"
+block_reason   = "Matched Category: Social Media App (CF)"
 app_ids        = [
     534, 541, 572, 600, 604, 618, 628, 633, 1110, 1122, 1130, 1135, 1138,
     1853, 2678, 2680, 2826, 2831, 2844, 2845, 2848, 2852, 3097, 3098,
@@ -185,7 +185,7 @@ name                 = "CF: AI Apps Isaac"
 priority             = 46
 trimmable            = false
 restrict_users       = true
-block_reason         = "Cloudflare App Type: Generative AI"
+block_reason         = "Matched Category: Generative AI (CF)"
 application_type_ids = [25]
 
 [policies.CF_NewDomains]
@@ -193,7 +193,7 @@ prefix             = "L_CF_NewDomains"
 name               = "CF: New & Parked Domains"
 priority           = 50
 trimmable          = false
-block_reason       = "Cloudflare Risk: Newly Registered / Seen / Parked Domain"
+block_reason       = "Matched Category: Newly Registered / Seen / Parked Domain (CF)"
 content_categories = [32, 128, 169, 177]
 
 [policies.CF_Phishing]
@@ -202,7 +202,7 @@ name                = "CF: Phishing"
 priority            = 52
 trimmable           = false
 ip_categories       = true
-block_reason        = "Cloudflare Security: Phishing"
+block_reason        = "Matched Category: Phishing (CF)"
 security_categories = [83]
 
 [policies.CF_MalwareC2]
@@ -211,7 +211,7 @@ name                = "CF: Malware & C2"
 priority            = 54
 trimmable           = false
 ip_categories       = true
-block_reason        = "Cloudflare Security: Malware / C2 / Spyware / Cryptomining"
+block_reason        = "Matched Category: Malware / C2 / Spyware / Cryptomining (CF)"
 # Malware (80), DGA (117), Private IP (153), DNS Tunneling (175), Crypto (176), C2/Botnets (178), Spyware (187)
 security_categories = [80, 117, 153, 175, 176, 178, 187]
 
@@ -220,7 +220,7 @@ prefix              = "L_CF_ScamSpam"
 name                = "CF: Scam & Spam"
 priority            = 56
 trimmable           = false
-block_reason        = "Cloudflare Security: Scam / Spam / Compromised / PUA"
+block_reason        = "Matched Category: Scam / Spam / Compromised / PUA (CF)"
 # Brand Embedding (131), Compromised Domain (134), Spam (151), PUA (188), Scam (191)
 security_categories = [131, 134, 151, 188, 191]
 
@@ -229,7 +229,7 @@ prefix             = "L_CF_DeceptiveAds"
 name               = "CF: Deceptive Ads"
 priority           = 58
 trimmable          = false
-block_reason       = "Cloudflare Content: Deceptive Ads"
+block_reason       = "Matched Category: Deceptive Ads (CF)"
 content_categories = [85]
 
 [policies.CF_Questionable]
@@ -237,7 +237,7 @@ prefix             = "L_CF_Questionable"
 name               = "CF: Questionable Activities"
 priority           = 60
 trimmable          = false
-block_reason       = "Cloudflare Content: Questionable Activities"
+block_reason       = "Matched Category: Questionable Activities (CF)"
 content_categories = [138]
 
 [policies.CF_Extremism]
@@ -245,7 +245,7 @@ prefix             = "L_CF_Extremism"
 name               = "CF: Militancy & Extremism"
 priority           = 62
 trimmable          = false
-block_reason       = "Cloudflare Content: Militancy, Hate & Extremism"
+block_reason       = "Matched Category: Militancy, Hate & Extremism (CF)"
 content_categories = [157]
 
 [policies.CF_Violence]
@@ -253,7 +253,7 @@ prefix             = "L_CF_Violence"
 name               = "CF: Violence"
 priority           = 64
 trimmable          = false
-block_reason       = "Cloudflare Content: Violence / Gore"
+block_reason       = "Matched Category: Violence / Gore (CF)"
 content_categories = [165]
 
 [policies.CF_Adult]
@@ -261,7 +261,7 @@ prefix             = "L_CF_Adult"
 name               = "CF: Adult Content"
 priority           = 66
 trimmable          = false
-block_reason       = "Cloudflare Content: Adult / NSFW"
+block_reason       = "Matched Category: Adult / NSFW (CF)"
 content_categories = [2, 67, 125, 133]
 
 # =====================================================================
@@ -273,7 +273,7 @@ prefix       = "L_MalwareBlock"
 name         = "Feed: HaGeZi TIF"
 priority     = 80
 trimmable    = true
-block_reason = "Feed Matched: HaGeZi Threat Intelligence (TIF)"
+block_reason = "Matched Category: Malware / Threat Intel (HaGeZi TIF)"
 include      = ["HaGeZi TIF"]
 
 [policies.Feed_HaGeZiNSFW]
@@ -281,7 +281,7 @@ prefix       = "L_HaGeZiNSFW"
 name         = "Feed: HaGeZi NSFW"
 priority     = 90
 trimmable    = true
-block_reason = "Feed Matched: HaGeZi NSFW"
+block_reason = "Matched Category: Adult / NSFW (HaGeZi)"
 include      = ["HaGeZi NSFW"]
 
 [policies.Feed_OISDNSFW]
@@ -289,5 +289,5 @@ prefix       = "L_OISDNSFW"
 name         = "Feed: OISD NSFW"
 priority     = 92
 trimmable    = true
-block_reason = "Feed Matched: OISD NSFW"
+block_reason = "Matched Category: Adult / NSFW (OISD)"
 include      = ["OISD NSFW"]
