@@ -80,15 +80,17 @@ name                = "Bypass Prevention"
 priority            = 10
 trimmable           = false
 restrict_users      = true
+block_reason        = "Category Matched: Bypass Prevention (VPN / Proxy / DoH)"
 include             = ["HaGeZi Bypass Prevention"]
 security_categories = [68]
 
 [policies.AdBlockPro]
-prefix    = "L_AdBlockPro"
-name      = "AdBlock HaGeZi Pro"
-priority  = 20
-trimmable = false
-include   = ["HaGeZi Pro", "HaGeZi No SafeSearch", "HaGeZi DynDNS", "HaGeZi Fake"]
+prefix       = "L_AdBlockPro"
+name         = "AdBlock HaGeZi Pro"
+priority     = 20
+trimmable    = false
+block_reason = "Category Matched: AdBlock (HaGeZi Pro / Fake / DynDNS)"
+include      = ["HaGeZi Pro", "HaGeZi No SafeSearch", "HaGeZi DynDNS", "HaGeZi Fake"]
 
 #[policies.restrictive]
 #prefix         = "L_Restrictive"
@@ -96,6 +98,7 @@ include   = ["HaGeZi Pro", "HaGeZi No SafeSearch", "HaGeZi DynDNS", "HaGeZi Fake
 #priority       = 25
 #trimmable      = false
 #restrict_users = true
+#block_reason   = "Category Matched: AdBlock (HaGeZi Pro++)"
 #include        = ["HaGeZi Pro++"]
 
 [policies.SocialBlock]
@@ -104,6 +107,7 @@ name           = "Social Block Isaac"
 priority       = 30
 trimmable      = false
 restrict_users = true
+block_reason   = "Category Matched: Social Media Block"
 include        = ["HaGeZi Social"]
 app_ids        = [
     534, 541, 572, 600, 604, 618, 628, 633, 1110, 1122, 1130, 1135, 1138,
@@ -117,6 +121,7 @@ name                 = "AI Block Isaac"
 priority             = 35
 trimmable            = false
 restrict_users       = true
+block_reason         = "Category Matched: AI Block"
 include              = ["NoAI"]
 application_type_ids = [25]
 
@@ -125,22 +130,25 @@ prefix             = "L_Piracy"
 name               = "Piracy Block"
 priority           = 40
 trimmable          = false
+block_reason       = "Category Matched: Piracy"
 include            = ["HaGeZi Anti Piracy"]
 content_categories = [138]
 
 #[policies.blocked_ips]
-#prefix    = "L_Blocked_IPs"
-#name      = "Block: Malicious Resolved IPs"
-#type      = "IP"
-#priority  = 50
-#trimmable = false
-#include   = ["Spamhaus DROP", "Spamhaus DROPv6", "IPsum Level 4"]
+#prefix       = "L_Blocked_IPs"
+#name         = "Block: Malicious Resolved IPs"
+#type         = "IP"
+#priority     = 50
+#trimmable    = false
+#block_reason = "Category Matched: Malicious Resolved IP"
+#include      = ["Spamhaus DROP", "Spamhaus DROPv6", "IPsum Level 4"]
 
 #[policies.spamtld]
 #prefix       = "L_SpamTLD"
 #name         = "HaGeZi Spam TLD"
 #priority     = 55
 #trimmable    = false
+#block_reason = "Category Matched: Abused / Spam TLD"
 #use_spam_tld = true
 
 [policies.NewDomainBlock]
@@ -148,6 +156,7 @@ prefix             = "L_NewDomainBlock"
 name               = "New Domain Block"
 priority           = 60
 trimmable          = false
+block_reason       = "Category Matched: Newly Registered / Parked Domain"
 content_categories = [32, 128, 169, 177]
 
 [policies.ScamSpamBlock]
@@ -155,6 +164,7 @@ prefix              = "L_ScamSpam"
 name                = "Scam/Spam Block"
 priority            = 75
 trimmable           = false
+block_reason        = "Category Matched: Scam / Spam / Compromised"
 # Brand Embedding (131), Compromised Domain (134), Spam (151), Potentially Unwanted Software (188), Scam (191)
 security_categories = [131, 134, 151, 188, 191]
 
@@ -166,6 +176,7 @@ name                = "Malware Block"
 priority            = 80
 trimmable           = true
 ip_categories       = true
+block_reason        = "Category Matched: Malware / Threat Intel / Violence"
 include             = ["HaGeZi TIF"]
 # C2/Botnets (178), Malware (80), Spyware (187), Crypto (176), DNS Tunneling (175), DGA (117), Phishing (83), Private IP (153)
 security_categories = [178, 80, 187, 176, 175, 117, 83, 153]
@@ -173,16 +184,18 @@ security_categories = [178, 80, 187, 176, 175, 117, 83, 153]
 content_categories  = [85, 157, 165]
 
 #[policies.badware]
-#prefix    = "L_Badware"
-#name      = "HaGeZi Badware"
-#priority  = 85
-#trimmable = true
-#include   = ["HaGeZi Badware"]
+#prefix       = "L_Badware"
+#name         = "HaGeZi Badware"
+#priority     = 85
+#trimmable    = true
+#block_reason = "Category Matched: Badware Hoster"
+#include      = ["HaGeZi Badware"]
 
 [policies.PornBlock]
 prefix             = "L_ExtraPorn"
 name               = "Porn Block"
 priority           = 90
 trimmable          = true
+block_reason       = "Category Matched: Adult / NSFW"
 include            = ["HaGeZi NSFW", "OISD NSFW"]
 content_categories = [2, 67, 125, 133]
