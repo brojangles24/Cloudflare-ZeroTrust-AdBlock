@@ -151,6 +151,7 @@ type policyConfig struct {
 	IdentityCondition  string   `toml:"identity_condition"`
 	Enabled            *bool    `toml:"enabled"`
 	BlockPageEnabled   *bool    `toml:"block_page_enabled"`
+	BlockReason        string   `toml:"block_reason"`
 	IPCategories       bool     `toml:"ip_categories"`
 	SecurityCategories []any    `toml:"security_categories"`
 	ContentCategories  []any    `toml:"content_categories"`
@@ -3071,16 +3072,25 @@ func syncAllPolicies(
 			existing = &rules[ruleIdx]
 		}
 		ruleEnabled := p.willBeEnabled(cfg, existing)
-		blockPage := ptrOr(p.BlockPageEnabled, cfg.BlockPageEnabled)
 		ipCat, action := p.IPCategories, p.resolvedAction()
+		blockPage := action != "allow" && ptrOr(p.BlockPageEnabled, cfg.BlockPageEnabled)
+		blockReason := ""
+		if blockPage {
+			blockReason = strings.TrimSpace(p.BlockReason)
+			if blockReason == "" {
+				blockReason = "Category Matched: " + p.Name
+			}
+		}
 
 		var settings map[string]any
 		if existing != nil && existing.RuleSettings != nil {
 			settings = maps.Clone(existing.RuleSettings)
 		} else {
-			settings = make(map[string]any, 2)
+			settings = make(map[string]any, 3)
 		}
-		settings["block_page_enabled"], settings["ip_categories"] = blockPage, ipCat
+		settings["block_page_enabled"] = blockPage
+		settings["ip_categories"] = ipCat
+		settings["block_reason"] = blockReason
 
 		payload := map[string]any{
 			"name": p.Name, "action": action, "enabled": ruleEnabled,
@@ -3094,8 +3104,9 @@ func syncAllPolicies(
 			copyRuleMeta(payload, *existing)
 			oldBP, _ := existing.RuleSettings["block_page_enabled"].(bool)
 			oldIPCat, _ := existing.RuleSettings["ip_categories"].(bool)
+			oldReason, _ := existing.RuleSettings["block_reason"].(string)
 			if existing.Traffic != trafficExpr || existing.Identity != identityExpr || existing.Enabled != ruleEnabled ||
-				existing.Action != action || oldBP != blockPage || oldIPCat != ipCat {
+				existing.Action != action || oldBP != blockPage || oldIPCat != ipCat || oldReason != blockReason {
 				updated, uErr := cf.updateRule(ctx, existing.ID, payload)
 				if uErr != nil {
 					return nil, nil, nil, nil, uErr
