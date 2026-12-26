@@ -38,6 +38,7 @@ scrub_targets = [
 
 [sources]
 "HaGeZi Normal"            = "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/multi-onlydomains.txt"
+"HaGeZi Pro++"             = "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/pro.plus-onlydomains.txt"
 "HaGeZi TIF"               = "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/tif-onlydomains.txt"
 "HaGeZi NSFW"              = "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/nsfw-onlydomains.txt"
 "OISD NSFW"                = "https://raw.githubusercontent.com/sjhgvr/oisd/refs/heads/main/domainswild2_nsfw_small.txt"
@@ -48,6 +49,14 @@ scrub_targets = [
 "HaGeZi Bypass Prevention" = "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/doh-vpn-proxy-bypass-onlydomains.txt"
 "HaGeZi Social"            = "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/social-onlydomains.txt"
 "NoAI"                     = "https://raw.githubusercontent.com/laylavish/uBlockOrigin-HUGE-AI-Blocklist/refs/heads/main/noai_hosts.txt"
+
+[tld]
+url = "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/spam-tlds-onlydomains.txt"
+
+[spam_allow_source]
+name      = "HaGeZi Spam Allow"
+url       = "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/spam-tlds-allow-onlydomains.txt"
+relevance = false
 
 # ---------- Static / Protected Policies (Never Rank-Trimmed) ----------
 
@@ -62,7 +71,7 @@ include             = ["HaGeZi Bypass Prevention"]
 security_categories = [68]
 
 [policies.AdBlockNormal]
-prefix       = "L_AdBlockPro"
+prefix       = "L_AdBlockNormal"
 name         = "AdBlock HaGeZi Normal"
 priority     = 20
 trimmable    = false
@@ -115,7 +124,28 @@ security_categories = [131, 134, 151, 188, 191]
 # New/Parked Domains (32, 128, 169, 177), Deceptive Ads (85)
 content_categories  = [32, 85, 128, 169, 177]
 
+[policies.spamtld]
+prefix              = "L_SpamTLD"
+name                = "HaGeZi Spam TLD"
+priority            = 55
+trimmable           = false
+use_spam_tld        = true
+block_reason        = "Matched Category: Spam / Most Abused TLDs"
+include             = []
+exclude             = []
+security_categories = []
+content_categories  = []
+
 # ---------- Dynamic Bulk Policies (Rank-Trimmed Near 299k Quota) ----------
+
+[policies.restrictive]
+prefix         = "L_Restrictive"
+name           = "AdBlock HaGeZi Pro++"
+priority       = 25
+trimmable      = true
+restrict_users = true
+block_reason   = "Matched Category: Ads, Trackers & Telemetry (Pro++)"
+include        = ["HaGeZi Pro++"]
 
 [policies.MalwareBlock]
 prefix              = "L_MalwareBlock"
