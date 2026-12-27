@@ -28,9 +28,11 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v5
         with:
-          go-version: '1.23'
+          go-version: '1.24'
           cache: true
-          cache-dependency-path: go.mod
+          cache-dependency-path: |
+            go.mod
+            go.sum
 
       - name: Restore relevance cache
         uses: actions/cache/restore@v4
@@ -49,7 +51,7 @@ jobs:
             echo "hash=none" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Build and Execute Sync
+      - name: Verify, Test, Build, and Execute Sync
         env:
           API_TOKEN: ${{ secrets.API_TOKEN }}
           ACCOUNT_ID: ${{ secrets.ACCOUNT_ID }}
@@ -57,7 +59,9 @@ jobs:
           TERTIARY_EMAIL: ${{ secrets.TERTIARY_EMAIL }}
           EXCLUDED_EMAILS: ${{ secrets.EXCLUDED_EMAILS }}
         run: |
-          go mod tidy
+          if [ ! -s go.sum ]; then go mod tidy; fi
+          go vet ./...
+          go test -race ./...
           go build -o cf-gateway-sync .
           ARGS=()
           if [ "${{ inputs.force_refresh_relevance }}" = "true" ]; then

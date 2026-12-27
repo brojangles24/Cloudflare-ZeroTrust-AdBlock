@@ -16,7 +16,7 @@ unmanaged_list_keywords = [
     "Custom",
 ]
 scrub_targets = [
-    "L_", "CF:", "Feed:", "Manual:", "Block:", "Allow:",
+    "L_", "CF:", "Feed:", "Allow: Spam Exceptions",
     "AdBlock", "Adblock", "HaGeZi", "Social Block", "AI Block",
     "Piracy Block", "New Domain Block", "Malware Block",
     "Porn Block", "Bypass Prevention", "Blocked_IPs",
@@ -43,12 +43,12 @@ scrub_targets = [
 "HaGeZi NSFW"              = "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/nsfw-onlydomains.txt"
 "OISD NSFW"                = "https://raw.githubusercontent.com/sjhgvr/oisd/refs/heads/main/domainswild2_nsfw_small.txt"
 "HaGeZi Anti Piracy"       = "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/anti.piracy-onlydomains.txt"
-"HaGeZi Fake"              = "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/fake-onlydomains.txt"
-"HaGeZi DynDNS"            = "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/dyndns-onlydomains.txt"
-"HaGeZi No SafeSearch"     = "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/nosafesearch-onlydomains.txt"
-"HaGeZi Bypass Prevention" = "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/doh-vpn-proxy-bypass-onlydomains.txt"
-"HaGeZi Social"            = "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/social-onlydomains.txt"
-"NoAI"                     = "https://raw.githubusercontent.com/laylavish/uBlockOrigin-HUGE-AI-Blocklist/refs/heads/main/noai_hosts.txt"
+"HaGeZi Fake"              = { url = "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/fake-onlydomains.txt", relevance = false }
+"HaGeZi DynDNS"            = { url = "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/dyndns-onlydomains.txt", relevance = false }
+"HaGeZi No SafeSearch"     = { url = "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/nosafesearch-onlydomains.txt", relevance = false }
+"HaGeZi Bypass Prevention" = { url = "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/doh-vpn-proxy-bypass-onlydomains.txt", relevance = false }
+"HaGeZi Social"            = { url = "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/social-onlydomains.txt", relevance = false }
+"NoAI"                     = { url = "https://raw.githubusercontent.com/laylavish/uBlockOrigin-HUGE-AI-Blocklist/refs/heads/main/noai_hosts.txt", relevance = false }
 
 [tld]
 url = "https://raw.githubusercontent.com/hagezi/dns-blocklists/main/wildcard/spam-tlds-onlydomains.txt"
@@ -127,7 +127,7 @@ content_categories  = [32, 85, 128, 169, 177]
 [policies.spamtld]
 prefix              = "L_SpamTLD"
 name                = "HaGeZi Spam TLD"
-priority            = 55
+priority            = 95
 trimmable           = false
 use_spam_tld        = true
 block_reason        = "Matched Category: Spam / Most Abused TLDs"
