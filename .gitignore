@@ -1,4 +1,6 @@
 .relevance_cache/
+.cache/
+cf-gateway-sync
 __pycache__/
 *.py[cod]
 .env
