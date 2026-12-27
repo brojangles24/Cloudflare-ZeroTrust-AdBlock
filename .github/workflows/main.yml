@@ -51,7 +51,14 @@ jobs:
             echo "hash=none" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Verify, Test, Build, and Execute Sync
+      - name: Verify, Test, and Build
+        run: |
+          if ! grep -q 'h1:' go.sum 2>/dev/null; then go mod tidy; fi
+          go vet ./...
+          go test -race ./...
+          go build -o cf-gateway-sync .
+
+      - name: Execute Sync
         env:
           API_TOKEN: ${{ secrets.API_TOKEN }}
           ACCOUNT_ID: ${{ secrets.ACCOUNT_ID }}
@@ -59,10 +66,6 @@ jobs:
           TERTIARY_EMAIL: ${{ secrets.TERTIARY_EMAIL }}
           EXCLUDED_EMAILS: ${{ secrets.EXCLUDED_EMAILS }}
         run: |
-          if [ ! -s go.sum ]; then go mod tidy; fi
-          go vet ./...
-          go test -race ./...
-          go build -o cf-gateway-sync .
           ARGS=()
           if [ "${{ inputs.force_refresh_relevance }}" = "true" ]; then
             ARGS+=("--force-refresh-relevance")
